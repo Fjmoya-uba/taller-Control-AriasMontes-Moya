@@ -12,7 +12,7 @@
 % Definición del tamaño de página y los márgenes:
 % Si preferís menos márgenes, descomentá la línea siguiente
 %\usepackage[a4paper,headheight=16pt,scale={0.7,0.8},hoffset=0 5cm]{geometry}
-\usepackage[demo]{graphicx}
+\usepackage{graphicx}
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage[utf8x]{inputenc}
@@ -26,10 +26,10 @@
       group-separator = {,}
   }
   %
-  % El paquete amsmath agrega algunas funcionalidades extra alas fórmulas.
-  % Además defino la numeración de las tablas y figuras alestilo "Figura 2.3",
-  % en lugar de "Figura 7". (Por lo tanto, aunque no usesfórmulas, si querés
-  % este tipo de numeración dejá el paquete amsmathdescomentado).
+  % El paquete amsmath agrega algunas funcionalidades extra a las fórmulas.
+  % Además defino la numeración de las tablas y figuras al estilo "Figura 2.3",
+  % en lugar de "Figura 7". (Por lo tanto, aunque no uses fórmulas, si querés
+  % este tipo de numeración dejá el paquete amsmath descomentado).
   %
     \usepackage{amsmath, amsfonts, amssymb}
     \usepackage{yhmath}
@@ -78,12 +78,16 @@
     \usepackage{multirow}
     \usepackage{pgfplots}
     \pgfplotsset{compat=1.18}
-    \usepackage{graphicx}
     \pdfcompresslevel=9
 
     % Todas las imágenes están en el directorio imgs:
     \newcommand{\imgdir}{img}
     \graphicspath{{\imgdir/}}
+    % Mantener un marcador para las figuras del borrador que aún faltan.
+    \newcommand{\figuraBorrador}[2]{%
+        \IfFileExists{#2}{\includegraphics[width=#1]{#2}}%
+            {\rule{#1}{0.25\textheight}}%
+    }
     % El paquete recomendado actualmente es minted.
     % Documentación: https://www.ctan.org/pkg/minted
     \usepackage[
@@ -102,7 +106,7 @@
             autogobble          % Eliminar espacio sobrante al comienzo
         }
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    % COMANDOS UTILES
+    % COMANDOS ÚTILES
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % los siguientes comandos permiten escribir de manera uniforme en todo el
     % documento
@@ -142,7 +146,7 @@
     \lstset{style=pythonstyle}
 
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    % COMANDOS UTILES
+    % COMANDOS ÚTILES
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % los siguientes comandos permiten escribir de manera uniforme en todo el
     % documento
@@ -177,6 +181,7 @@
 
     \addbibresource{referencias.bib}
     \usepackage{enumitem}
+    \raggedbottom
 
     % INICIO DEL DOCUMENTO
 
@@ -185,7 +190,7 @@
     \begin{titlepage}
     \centering
 
-    \includegraphics[width=0.2\textwidth]{imagenes/fiuba.pdf}\par\vspace{1cm}
+    \figuraBorrador{0.2\textwidth}{imagenes/fiuba.pdf}\par\vspace{1cm}
 
     {\scshape\LARGE Universidad de Buenos Aires \par}
     \vspace{0.2cm}
@@ -211,7 +216,7 @@
     \hline
     \textbf{Nombre y apellido} & \textbf{Padrón} & \textbf{Correo} \\
     \hline
-    Fransisco Javier Moya & 109899 & fjmoya@fi.uba.ar \\
+    Francisco Javier Moya & 109899 & fjmoya@fi.uba.ar \\
     \hline
     Lucas Fabrizio Arias Montes & 110876 & lfarias@fi.uba.ar \\
     \hline
@@ -225,151 +230,114 @@
     \tableofcontents
     \newpage
 
-\section{Introducción}
+\section{Introducción} % si no mencionamos las ecuaciones, les sacamos su numeración.
+% Otra cosa es unificar todo lo que tenga unidades con la misma forma de escribirlo así queda consistente a lo largo de todo el informe.
+% Toda la sección de introducción está OK
 
 El presente trabajo práctico tiene por objetivo el diseño e implementación de un controlador por realimentación de estados estimados para la planta \textit{Ball and Beam}, junto con el diseño e implementación del correspondiente observador de Luenberger. 
 
-Para ello, primero se definirá un modelo en espacio de estados el cuál se basa en los resultados obtenidos en el trabajo práctico anterior. Una vez establecido el modelo con el cual se va a trabajar, se analizará en detalle el observador, necesario para la estimación de estados de la planta. 
-Una vez diseñado y validado el observador de estados, se procederá con el diseño del control. Para ello se proponen tres controladores distintos: uno que estabilice el sistema pero sin posibilidad de comandar referencias, otro que estabilice y además permita comandar referencias a $\theta$ y $p$ simultáneamente mediante una matriz de \textit{feedforward}, y finalmente uno que controle únicamente la posición del carrito pero que incluya acción integral.
+Para ello, primero se definirá un modelo en espacio de estados el cual se basa en los resultados obtenidos en el trabajo práctico anterior. Una vez establecido el modelo con el cual se va a trabajar, se analizará en detalle el observador, necesario para la estimación de estados de la planta. 
+Una vez diseñado y validado el observador de estados, se procederá con el diseño del control. Para ello se proponen tres controladores distintos: uno que estabilice el sistema pero sin posibilidad de comandar referencias (es decir, sobre el punto de equilibrio), otro que estabilice y además permita comandar referencias a la posición mediante una matriz de \textit{feedforward}, y finalmente un controlador con acción integral.
 
-\section{Antecedentes: observador del sistema servomotor--barra}
-\label{sec:observador-servo-barra}
+\section{Modelado de la planta y diseño del observador de estados} % Está OK toda la sección
 
-Como antecedente para el observador de la planta completa, se considera el observador de dos estados desarrollado en la práctica 7 y reutilizado en la práctica 8. Su objetivo es estimar el ángulo y la velocidad angular de la barra a partir del comando aplicado al servomotor y del ángulo medido. Esta experiencia sirve como punto de partida; la incorporación del carrito requiere ampliar el modelo y revisar el diseño del observador.
-
-\subsection{Modelo y desacoplamiento del retardo de transporte}
-La identificación de la dinámica servomotor-barra a partir de ensayos escalón e impulso se formuló mediante regresión lineal discreta considerando un retardo puro de transporte:
-\begin{equation}
-\Delta y_k = a_1\Delta y_{k-1} + a_2\Delta y_{k-2} + b\,\Delta u_{k-1}.
-\end{equation}
-Dicha ecuación en diferencias representa en el dominio $\mathcal{Z}$ una función de transferencia de la forma
-\begin{equation}
-G_z(z) = \frac{b\,z^{-1}}{1 - a_1 z^{-1} - a_2 z^{-2}} = \frac{b}{z^2 - a_1 z - a_2} \cdot z^{-1}.
-\end{equation}
-Para el diseño del observador se desacopla deliberadamente el retardo de muestreo ($z^{-1}$) de la dinámica intrínseca de la planta. Modelar retardos en tiempo continuo suele requerir aproximaciones racionales (como aproximantes de Padé), las cuales incrementan el orden del sistema agregando ceros de fase no mínima y estados matemáticos artificiales carentes de significado físico medible. 
-
-Al aislar el retardo, se mapean únicamente los polos discretos a continuo ($p_i = -\frac{1}{T_s}\ln z_i$), obteniendo una planta continua de segundo orden estricto que describe fielmente la masa, inercia y amortiguamiento del conjunto mecánico. Con el vector de estados físicos $x = [\theta \quad \omega]^T$ (donde $\omega = \dot\theta$) y la entrada $u$ expresada como variación del ancho del pulso respecto del centro calibrado, se obtiene:
-\begin{equation}
-\dot x = Ax + Bu, \qquad y = Cx,
-\end{equation}
-con matrices numéricas:
-\begin{equation}
-A = \begin{bmatrix} 0 & 1 \\ -967.5 & -50.12 \end{bmatrix}, \quad
-B = \begin{bmatrix} 0 \\ 36.82\frac{\pi}{180} \end{bmatrix}, \quad
-C = \begin{bmatrix} 1 & 0 \end{bmatrix}.
-\end{equation}
-
-El observador continuo de Luenberger se define entonces sobre este espacio físico de orden dos:
-\begin{equation}
-\dot{\hat x} = A\hat x + Bu + L(y - C\hat x).
-\end{equation}
-El modelo predice la evolución de los estados y la diferencia entre el ángulo medido y el estimado corrige ambas estimaciones. El ángulo utilizado proviene del filtro complementario de la IMU. La velocidad angular del giroscopio se utiliza como señal de comparación externa; no constituye una entrada directa de medición al observador. La ganancia $L$ se obtiene por asignación de polos mediante \texttt{acker} aplicado al sistema dual.
-
-\subsection{Selección de polos y ajuste experimental}
-Inicialmente se ensayaron polos reales con una rapidez de convergencia del orden de dos o tres veces la dinámica de la planta. Este criterio se tomó como punto de partida, pero no produjo un comportamiento satisfactorio en los ensayos. Luego se probaron distintas ubicaciones hasta obtener una estimación adecuada en la implementación experimental. La selección final fue el resultado de un ajuste empírico y no de una optimización analítica formal.
-
-El exportador expresa los polos continuos seleccionados como
-\begin{align}
-\omega_b &= 2\max_i |\operatorname{Re}(p_{\mathrm{planta},i})|, \\
-p_{\mathrm{obs},1,2} &= -\zeta\omega_b \pm j\,1.25\,\omega_b\sqrt{1-\zeta^2}, \qquad \zeta=0.58.
-\end{align}
-Para el modelo corregido, los polos de la planta se ubican en $-25.06 \pm j18.40$ y los del observador en $-29.07 \pm j51.03$. El factor dos en $\omega_b$ no duplica la rapidez de decaimiento: esta depende exclusivamente de la parte real, cuya magnitud aumenta aproximadamente un $16\,\%$. Además, el factor multiplicador $1.25$ sobre la parte imaginaria reduce el amortiguamiento efectivo del par a $\zeta_{\mathrm{eff}} \approx 0.50$.
-
-El compromiso físico que explica este comportamiento radica en la relación entre velocidad de convergencia y sensibilidad al ruido de sensado. Si se contempla ruido de medición $n$ en la IMU, la dinámica del error $e = x - \hat x$ queda gobernada por:
-\begin{equation}
-\dot e = (A - LC)e - Ln.
-\end{equation}
-Incrementar indiscriminadamente la rapidez de los polos eleva los elementos de la ganancia $L$, inyectando ruido de alta frecuencia en la estimación del ángulo y, de forma crítica, degradando la estimación de la velocidad angular. Los polos complejos adoptados lograron un compromiso adecuado entre atenuación de ruido y rapidez de seguimiento.
-
-\subsection{Discretización por Tustin y compensación del retardo}
-Para trasladar el observador al microcontrolador conservando la parametrización en coordenadas físicas, se aplica la integración trapezoidal (aproximación bilineal de Tustin) sobre la ecuación diferencial del observador $\dot{\hat x} = (A - LC)\hat x + Bu + Ly$:
-\begin{equation}
-\hat x_k - \hat x_{k-1} = \frac{T_s}{2}\Big( (A - LC)(\hat x_k + \hat x_{k-1}) + B(u_{\mathrm{apl},k} + u_{\mathrm{apl},k-1}) + L(y_k + y_{k-1}) \Big).
-\end{equation}
-Definiendo $F = A - LC$, $h = T_s/2$ y $M = I - hF$, el despeje explícito de $\hat x_k$ conduce a:
-\begin{equation}
-A_d = M^{-1}(I + hF), \qquad B_u = M^{-1}hB, \qquad B_y = M^{-1}hL.
-\end{equation}
-Esta formulación evita transformaciones de similitud de estados y mantiene la dimensionalidad $2 \times 2$.
-
-El retardo temporal puro que fue desacoplado en la etapa de modelado se compensa de forma exacta en el entorno discreto dentro del microcontrolador. Debido a la latencia acumulada (el retardo de respuesta del actuador caracterizado en la regresión junto con el ciclo de cálculo y refresco del pulso PWM), la planta responde con un retraso efectivo de dos períodos de muestreo ($2T_s = 40\,\mathrm{ms}$). En consecuencia, la entrada que excita la dinámica en los extremos del intervalo de integración no es el comando actual $u_k$, sino el historial de acciones pasadas:
-\begin{equation}
-u_{\mathrm{apl},k} = u_{k-2}, \qquad u_{\mathrm{apl},k-1} = u_{k-3}.
-\end{equation}
-Sustituyendo estas muestras retrasadas, la ley de recurrencia ejecutada ciclo a ciclo en el firmware de Arduino resulta:
-\begin{equation}
-\hat x_k = A_d \hat x_{k-1} + B_u (u_{k-2} + u_{k-3}) + B_y (y_k + y_{k-1}).
-\end{equation}
-De este modo, se garantiza que la corrección $y_k$ coincida temporalmente con las entradas de control que causaron dicha respuesta física, sin sobrecargar computacionalmente al procesador con variables de estado ficticias. 
-
-Los polos continuos se mapean al plano $z$ mediante
-\begin{equation}
-z_i = \frac{1 + h\,p_{\mathrm{obs},i}}{1 - h\,p_{\mathrm{obs},i}},
-\end{equation}
-verificando el script exportador que $|z_i| < 1$.
-
-En la práctica 8 se reutiliza esta estructura para realimentar el estado hacia el controlador. La señal informada al observador corresponde al valor de $u$ efectivamente inyectado al motor (luego de aplicar las funciones de saturación y cuantización del pulso relativas al centro calibrado).
-% Pendiente: incorporar gráficos comparativos de los ensayos y revisar la
-% selección de polos al ampliar el observador a la planta con carrito.
-
-\section{Modelo en espacio de estados de la planta}
-
-Recordando lo presentado en el trabajo anterior, el sistema de referencia a utilizar es el que figura en el siguiente esquema:
+Recordando lo presentado en el trabajo anterior, el sistema de referencia a utilizar es el que se observa en la Figura~\ref{fig:sist_ref}:
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.6\textwidth]{imagenes/ball_and_beam_servo.png}
-    \caption{Sistema de referencia de la planta}
+    \begin{subfigure}[b]{0.68\textwidth}
+        \centering
+        \figuraBorrador{\textwidth}{imagenes/ball_and_beam_servo.png}
+        \caption{Sistema de coordenadas de la planta.}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.20\textwidth}
+        \centering
+        \figuraBorrador{\textwidth}{imagenes/cero-carrito.jpeg}
+        \caption{Origen de posición del carro.}
+    \end{subfigure}
+    \caption{Sistema de referencia y origen experimental de la posición.}
     \label{fig:sist_ref}
 \end{figure}
 
-Antes de definir el modelo en espacio de estados, se debe hacer una corrección sobre el modelo definido en el trabajo anterior. Anteriormente se había propuesto que la transferencia representativa de la dinámica del carro $G_c(s) = \frac{Y(s)}{\Theta_b(s)}$ respondía a la siguiente ecuación:
+En la imagen de la derecha se indica el origen adoptado para la posición del carro ($x=0$) y el sentido positivo de $x$. En esa posición, el sensor mide $15{,}612\,\mathrm{cm}$; esta lectura se toma como referencia para expresar las posiciones del carro respecto del cero definido en el esquema.
 
-\begin{equation}
+\subsection{Corrección del modelo del carrito}
+
+Antes de definir el modelo en espacio de estados, se debió hacer una corrección sobre el modelo definido en el trabajo anterior. En un principio, se había propuesto que la transferencia representativa de la dinámica del carro $G_c(s) = \frac{Y(s)}{\Theta_b(s)}$ respondía a la siguiente ecuación:
+
+\begin{equation*}
     G_c(s) = \frac{24,428153}{s(s + 6,815007)}
-\end{equation}
+\end{equation*}
 
-Pero, luego de comparar con la respuesta de la planta real, se observó que el modelo mostraba una respuesta levemente más rápida que la de la planta, por lo cual se decidió ajustar tanto la ganancia como el polo real negativo de dicha transferencia, disminuyendo el valor de dicho polo y reduciendo la ganancia. La nueva transferencia es:
+Al comparar la simulación con la respuesta medida, se observó que el modelo del TP2 presentaba una dinámica levemente más rápida que la de la planta real. Al revisar las mediciones, se notó que, cuando el ángulo de la barra volvía al \(0^\circ\) desde valores negativos, la medición quedaba ligeramente por debajo, aún después de que la barra se estabilizaba. Luego de discutirlo con los profesores, se decidió corregir manualmente ese sesgo para que el ángulo medido volviera a \(0^\circ\) en esos tramos. 
 
-\begin{equation}
+
+\begin{figure}[H]
+   \centering
+   \figuraBorrador{\textwidth}{imagenes/angulo_corregido.png}
+   \caption{Ángulo medido y corregido durante el ensayo, junto con la corrección aplicada.}
+   \label{fig:angulo_corregido}
+\end{figure}
+
+\begin{figure}[H]
+   \centering
+   \figuraBorrador{0.85\textwidth}{imagenes/detalle_retornos_corregidos.png}
+   \caption{Detalle de los cuatro retornos desde ángulos negativos: comparación entre la medición original y la corregida.}
+   \label{fig:detalle_retornos_corregidos}
+\end{figure}
+
+
+En la Figura~\ref{fig:angulo_corregido} se comparan el ángulo medido y el corregido a lo largo de todo el ensayo. La Figura~\ref{fig:detalle_retornos_corregidos} amplía los cuatro tramos en los que la barra vuelve al reposo desde un ángulo negativo. En esos tramos, la medición original quedaba ligeramente por debajo de \(0^\circ\), mientras que la señal corregida se estabiliza cerca de ese valor.
+
+Con las mediciones corregidas, se volvió a estimar la función de transferencia mediante el mismo procedimiento de regresión lineal utilizado en el TP2. Así se obtuvo la siguiente expresión:
+
+\begin{equation*}
     G_c(s) = \frac{13,487667}{s(s + 3,2683171)}
-\end{equation}
+\end{equation*}
 
-Con $K_c = 13.487667 \ \frac{\text{cm}}{\degree s^2}$ y $a_c = 3,2683171 \ s^{-1}$. Habiendo aclarado esto, ahora sí se puede definir el modelo en espacio de estados.
+Con $K_c = 13.487667 \ \frac{\text{cm}}{\degree s^2}$ y $a_c = 3,2683171 \ s^{-1}$.
 
-El modelo, linealizado alrededor el equilibrio definido cuando el centro del carro se encuentra alineado con el centro de la barra y con la barra horizontal, queda definido por las siguientes ecuaciones:
+Con esto aclarado, se procede a plantear el modelo en variables de estado y linealizarlo.
 
-\begin{equation}
+\subsection{Linealización de la planta}
+
+El modelo, linealizado alrededor del equilibrio cuando el centro del carro se encuentra alineado con el centro de la barra y con la barra horizontal, queda definido por las siguientes ecuaciones:
+
+\begin{equation*}
     \dot x=Ax+B\delta u,\qquad \delta y=Cx+D\delta u,
-\end{equation}
+\end{equation*}
 
-Donde se consideran como variables de estado las detalladas a continuación:
+donde se consideran como variables de estado las detalladas a continuación:
 
-\begin{align}
+\begin{align*}
     x_1 &= \delta\theta\\
     x_2 &= \delta\dot{\theta}\\
     x_3 &= \delta p\\
     x_4 &= \delta\dot{p}\\
-\end{align}
+\end{align*}
 
-Donde el ángulo y velocidad angular de la barra se consideran en rad y rad/s respectivamente y la posición y velocidad del carro en cm y cm/s. La acción de control linealizada $\delta u$ es el ancho de pulso de la señal PWM comandada al servo en $\mu \text{s}$ como se definió previamente. Luego, recordando que la dinámica servomotor-barra está representada por la transferencia identificada previamente como:
+Las variables angulares de la barra se expresan en \(\mathrm{rad}\) y \(\mathrm{rad/s}\), mientras que las variables lineales del carro se expresan en \(\mathrm{cm}\) y \(\mathrm{cm/s}\). La acción de control linealizada $\delta u$ es el ancho de pulso de la señal PWM comandada al servo en $\mu \text{s}$ como se definió previamente. 
 
-\begin{equation}
+Recordando, la dinámica servomotor-barra está representada por la transferencia identificada previamente como:
+
+\begin{equation*}
     G_s(s) = \frac{\Theta(s)}{U(s)} = \frac{36,82}{s^2 + 50,12s + 967,5} = \frac{b_0}{s^2 + a_1 s + a_0}
-\end{equation}
+\end{equation*}
 
-Las derivadas de las variables se expresan como:
+Por lo que las derivadas de las variables se expresan de la siguiente manera:
 
-\begin{align}
+\begin{align*}
     \dot{x_1} &= x_2\\
     \dot{x_2} &= (b_0 \frac{\pi}{180}) \delta u - a_0 x_1 - a_1 x_2\\
     \dot{x_3} &= x_4\\
     \dot{x_4} &= (K_c \frac{180}{\pi}) x_1 - a_c x_4\\
-\end{align}
+\end{align*}
 
-Y las salidas del modelo son $y = [\delta \theta \ \delta p]^T = [x_1 \ x_3]^T$. Finalmente, todas las ecuaciones anteriores definen el siguiente modelo en espacio de estados:
+Las salidas del modelo son $y = [\delta \theta \ \delta p]^T = [x_1 \ x_3]^T$. Finalmente, todas las ecuaciones anteriores definen el siguiente modelo en espacio de estados:
 
 \begin{equation}
+\label{eq:matrices_ss}
     \begin{bmatrix}
         \dot{x_1}\\
         \dot{x_2}\\
@@ -392,7 +360,9 @@ Y las salidas del modelo son $y = [\delta \theta \ \delta p]^T = [x_1 \ x_3]^T$.
     \end{bmatrix} \delta u
 \end{equation}
 
-\begin{equation}
+
+
+\begin{equation*}
     \delta y
     =
     \begin{bmatrix}
@@ -406,16 +376,159 @@ Y las salidas del modelo son $y = [\delta \theta \ \delta p]^T = [x_1 \ x_3]^T$.
     \begin{bmatrix}
         0
     \end{bmatrix} \delta u
+\end{equation*}
+
+
+
+\subsection{Observador de las variables angulares de la barra}
+\label{sec:observador-servo-barra}
+
+Para estimar el ángulo y la velocidad angular de la barra se tomó como punto de partida el observador de dos estados desarrollado en la práctica 7 y reutilizado en la práctica 8. Este utiliza como entradas el comando aplicado al servomotor y el ángulo medido, a partir de los cuales estima el ángulo y la velocidad angular del sistema.
+
+\subsubsection{Modelo del conjunto servomotor--barra}
+
+En el TP2 se identificó un modelo discreto de segundo orden para el conjunto
+servomotor--barra con un retardo de una muestra. Para diseñar el observador
+se utilizó el modelo continuo de segundo orden y el retardo se incorporó en
+el término de entrada de la implementación discreta en Arduino.
+
+En un ensayo de la práctica 7 se probó primero el observador con el retardo
+de una muestra identificado en el TP2. Al cambiar el comando, se observó que
+la velocidad angular estimada empezaba a variar una muestra antes que la
+velocidad medida por el giroscopio. Por ese motivo se probó un retardo de dos
+muestras con los mismos comandos, mediciones y ganancias.
+
+Si $u_k$ es el comando enviado al servomotor en la muestra $k$, el observador
+usa un comando anterior como entrada. Para un período de muestreo de
+$T_s = 20\,\mathrm{ms}$, las dos configuraciones comparadas fueron
+\begin{equation*}
+u_{\mathrm{apl},k} = u_{k-1} \quad (20\,\mathrm{ms}), \qquad
+u_{\mathrm{apl},k} = u_{k-2} \quad (40\,\mathrm{ms}).
+\end{equation*}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{imagenes/explicar_retardo_ensayo_02.png}
+    \caption{Comparación de la velocidad angular estimada con una y dos muestras
+    de retardo y la medida por el giroscopio.}
+    \label{fig:comparacion-retardo-servo-barra}
+\end{figure}
+
+
+Como muestra la Figura~\ref{fig:comparacion-retardo-servo-barra}, con dos
+muestras de retardo la estimación siguió mejor la medición del giroscopio.
+Al considerar las primeras cinco muestras después de cada cambio de comando,
+la raíz del error cuadrático medio (RMS) bajó de $0{,}697$ a
+$0{,}347\,\mathrm{rad/s}$, una reducción de aproximadamente el $50\,\%$.
+El error fue menor con dos muestras en los 16 cambios del ensayo. A partir
+de este resultado se adoptó el retardo de dos muestras para todo el TP3. El gráfico inferior muestra
+la diferencia entre el ancho del pulso enviado al servomotor y el del centro calibrado, en microsegundos. Comparte el eje temporal con el panel central, lo que permite comparar cada cambio de comando con el inicio del movimiento medido por el giroscopio.
+
+Una posible explicación es que el desgaste del servomotor y de otros
+componentes mecánicos haya aumentado la holgura o el rozamiento del conjunto.
+Esto podría demorar el inicio del movimiento de la barra y explicar por qué
+dos muestras representaron mejor la respuesta observada. El ensayo permite
+comparar los retardos, pero no determinar la causa de la diferencia.
+
+La prueba anterior permitió elegir el retardo que se usa en la implementación;
+ahora hay que incorporarlo a la actualización del observador. En cada ciclo,
+la integración trapezoidal calcula el cambio de estado entre las muestras
+$k-1$ y $k$. Como el comando aplicado tiene un retardo de dos muestras, los
+valores de entrada asociados a esos extremos son:
+\begin{equation*}
+u_{\mathrm{apl},k} = u_{k-2}, \qquad u_{\mathrm{apl},k-1} = u_{k-3}.
+\end{equation*}
+
+Con esta correspondencia entre muestras definida, se plantea el modelo
+continuo del conjunto servomotor--barra. Se usa el vector de estados físicos
+$x = [\theta \quad \omega]^T$, donde $\omega = \dot\theta$, y se expresa la
+entrada $u$ como variación del ancho del pulso respecto del centro calibrado:
+\begin{equation*}
+\dot x = Ax + Bu, \qquad y = Cx,
+\end{equation*}
+con matrices numéricas:
+\begin{equation*}
+A = \begin{bmatrix} 0 & 1 \\ -967.5 & -50.12 \end{bmatrix}, \quad
+B = \begin{bmatrix} 0 \\ 36.82\frac{\pi}{180} \end{bmatrix}, \quad
+C = \begin{bmatrix} 1 & 0 \end{bmatrix}.
+\end{equation*}
+
+El observador continuo de Luenberger se define entonces sobre este espacio físico de orden dos:
+\begin{equation}
+\label{eq:obs_continuo}
+\dot{\hat x} = A\hat x + Bu + L(y - C\hat x).
 \end{equation}
 
-\section{Observador de estados de la planta completa}
+
+El modelo predice la evolución de los estados y la diferencia entre el ángulo medido y el estimado corrige ambas estimaciones. El ángulo utilizado proviene del filtro complementario de la IMU. La velocidad angular del giroscopio se utiliza como señal de comparación externa; no constituye una entrada directa de medición al observador. La ganancia $L$ se obtiene por asignación de polos mediante \texttt{acker} aplicado al sistema dual.
+
+\subsubsection{Selección de polos y ajuste experimental}
+
+Primero se probaron polos reales con tasas de decaimiento del orden de dos
+a tres veces la de la planta. La idea era que el error de estimación
+desapareciera antes de que cambiara apreciablemente el movimiento de la
+barra. Como ese ajuste no dio el comportamiento esperado en los ensayos,
+se pasó a probar pares complejos conjugados. En un par $-\sigma\pm j\omega_d$,
+$\sigma$ fija la rapidez con la que decae la envolvente del error y
+$\omega_d$ fija la frecuencia de oscilación del transitorio. Esto permite
+variar la frecuencia de oscilación sin cambiar la tasa de decaimiento.
+
+Para elegir una escala de partida se tomó el doble del módulo de la parte
+real de los polos de la planta. Sobre esa escala se usó la forma habitual
+de un par de segundo orden, con $\zeta=0.58$. Luego
+se multiplicó por $1.25$ la parte imaginaria para aumentar un $25\,\%$ la
+frecuencia de oscilación sin modificar el decaimiento. Así quedaron
+expresados en el exportador los polos elegidos por ajuste experimental:
+\begin{align*}
+\omega_b &= 2\max_i |\operatorname{Re}(p_{\mathrm{planta},i})|, \\
+p_{\mathrm{obs},1,2} &= -\zeta\omega_b \pm j\,1.25\,\omega_b\sqrt{1-\zeta^2}, \qquad \zeta=0.58.
+\end{align*}
+
+El punto de partida fueron el par de polos $-29{,}07\pm j51{,}03\,\mathrm{s}^{-1}$, obtenido durante el ajuste experimental del observador. Una vez definida esta configuración y comprobado su buen funcionamiento en el sistema, se analizó su relación con una configuración de referencia, cuyos polos eran $-29{,}07\pm j40{,}82\,\mathrm{s}^{-1}$.
+
+Ambas configuraciones mantienen la misma parte real, por lo que comparten una constante de tiempo de aproximadamente $34\,\mathrm{ms}$ para la envolvente del error. La diferencia está en la parte imaginaria, que en la configuración finalmente adoptada es $1{,}25$ veces mayor.
+
+Para evaluar el efecto de esta modificación, se ejecutaron ambas variantes simultáneamente en Arduino, utilizando los mismos pulsos de comando y el mismo ángulo filtrado como entrada. Durante los primeros $360\,\mathrm{ms}$ posteriores a cada escalón, la diferencia RMS entre la velocidad estimada y la medida por el giroscopio bajó de $0{,}323$ a $0{,}310\,\mathrm{rad/s}$ con el factor $1{,}25$, obteniendo un menor error en 16 de los 20 escalones. Por otro lado, durante los intervalos comprendidos entre $760\,\mathrm{ms}$ después de cada cambio y el siguiente escalón, la diferencia RMS también se redujo, de $0{,}0132$ a $0{,}0112\,\mathrm{rad/s}$.
+
+Estos resultados permitieron comprobar que la configuración adoptada presentaba un mejor comportamiento en las condiciones ensayadas. Si bien la mejora respecto de la configuración de referencia fue moderada, se observó tanto durante los transitorios como en los intervalos entre escalones. Por este motivo, se conservó esta configuración para continuar con las etapas de implementación y validación del sistema.
+
+La Figura~\ref{fig:comparacion-factor-polos} muestra la comparación de las velocidades estimadas en uno de los escalones.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{imagenes/comparacion_factor_polos.png}
+    \caption{Velocidad angular medida por el giroscopio y estimada con
+    ambos factores durante el escalón de $1544$ a $1800\,\mu\mathrm{s}$
+    aplicado a los $18\,\mathrm{s}$ del ensayo. La línea vertical marca el
+    cambio de pulso. En los primeros $360\,\mathrm{ms}$, la diferencia RMS
+    respecto del giroscopio fue de $0{,}253\,\mathrm{rad/s}$ con $1{,}00$
+    y de $0{,}233\,\mathrm{rad/s}$ con $1{,}25$.}
+    \label{fig:comparacion-factor-polos}
+\end{figure}
+
+Por lo tanto, el comportamiento final del observador del servomotor-barra queda caracterizado por las mediciones presentadas en la Figura~\ref{fig:observador_servomotor-barra}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{imagenes/observador_servomotor-barra.eps}
+    \caption{Comparación del observador generado con las mediciones correspondientes de los componentes angulares en \(\mathrm{rad}\) y \(\mathrm{rad/s}\).}
+    \label{fig:observador_servomotor-barra}
+\end{figure}
+
+\subsection{Observador de las variables lineales del carro}
 \label{sec:observador-completo}
 
-Para la realimentación de estados se necesitan las velocidades de la barra y del carro. Se diseñó un observador de Luenberger que estima los cuatro estados del modelo a partir del comando aplicado al servomotor, el ángulo obtenido con la IMU y la posición medida por el sensor ultrasónico.
+Para completar el observador de estados, en MATLAB se retomó el observador del conjunto servomotor--barra (el ángulo y la velocidad angular) para agregar también la posición y la velocidad del carro. El script \texttt{observador\_completo.m} reúne así los cuatro estados: ángulo y velocidad angular de la barra, y posición y velocidad del carro. El observador utiliza el comando enviado al servomotor con un retardo de dos muestras, el ángulo de la barra obtenido mediante el filtro complementario de la IMU y la posición del carro medida por el sensor ultrasónico.
 
-\subsection{Observabilidad}
+\subsubsection{Observabilidad}
 
-Para cada combinación de sensores se calculó el rango de la matriz de observabilidad $\mathcal{O} = [C^T \; (CA)^T \; (CA^2)^T \; (CA^3)^T]^T$, utilizando la fila de $C$ correspondiente cuando se considera una sola medición.
+La observabilidad indica si, conociendo el comando del servomotor y viendo cómo cambian las mediciones con el tiempo, es posible reconstruir los cuatro estados del modelo: ángulo, velocidad angular, posición y velocidad del carro.
+
+Para comprobarlo se usan las matrices de las ecuaciones de estado. La matriz $A$ describe cómo evolucionan los estados y $C$ indica cuáles se miden directamente (en este caso, se miden directamente el ángulo $\theta$ con el filtro complementario y la posición $p$ con el ultrasónico, de esta manera $C$ es una matriz de $2\times4$). Si se considera un solo sensor, se conserva únicamente la fila de $C$ que corresponde a esa medición. Con estas matrices se construye
+\begin{equation*}
+    \mathcal{O} = \begin{bmatrix} C \\ CA \\ CA^2 \\ CA^3 \end{bmatrix}.
+\end{equation*}
+El primer bloque representa lo que se mide directamente. Los siguientes muestran qué información aportan la primera, segunda y tercera derivadas de la medición. El rango cuenta cuántas relaciones independientes se obtienen al reunir esa información. Si el rango es $4$, esas relaciones alcanzan para reconstruir los cuatro estados.
 
 \begin{table}[H]
     \centering
@@ -432,136 +545,277 @@ Para cada combinación de sensores se calculó el rango de la matriz de observab
     \label{tab:observabilidad-planta-completa}
 \end{table}
 
-Con ambas mediciones el sistema es observable. Al medir solo la posición se conserva la observabilidad porque el ángulo de la barra interviene en la aceleración del carro. Al medir solo el ángulo se pierde la posibilidad de reconstruir los estados del carro, ya que en el modelo el movimiento de la barra es independiente de la posición y de la velocidad del carro.
+En la Tabla \ref{tab:observabilidad-planta-completa}, si solo se mide la posición, su variación permite inferir la velocidad del carro y, a partir de esta, su aceleración. Como el modelo relaciona la aceleración con la velocidad y el ángulo de la barra, se puede deducir el ángulo y, a partir de cómo cambia, la velocidad angular. Si solo se mide el ángulo, su variación permite inferir la velocidad angular. Como en el modelo el movimiento del carro no afecta al de la barra, esa medición solo aporta información sobre los dos estados de la barra. En la implementación se miden el ángulo y la posición para corregir las estimaciones con las lecturas de ambos sensores.
 
-\subsection{Diseño e implementación}
+\subsubsection{Diseño e implementación}
 
 El observador se planteó en tiempo continuo como
-\begin{equation}
+\begin{equation*}
     \dot{\hat{x}} = A\hat{x} + B\delta u + L(\delta y - C\hat{x}).
-\end{equation}
-Se eligió una ganancia $L$ en la cual el error de ángulo corrige los dos estados de la barra y el error de posición corrige los dos estados del carro. El ángulo estimado interviene en la predicción de la aceleración del carro a través del modelo. Con esta estructura, $A-LC$ es triangular por bloques y sus polos se pueden asignar por separado para cada subsistema.
-
-Para la barra se conservaron los polos del observador presentado en la Sección~\ref{sec:observador-servo-barra}. Para el carro se aplicó el mismo criterio a su propia escala de tiempo, tomando como frecuencia de diseño $\omega_b = 2a_c$ y conservando $\zeta=0.58$ y el factor $1.25$ sobre la parte imaginaria. Las ganancias se calcularon por asignación de polos sobre el sistema dual de cada bloque.
+\end{equation*}
+En cada actualización, el modelo usa el ángulo estimado de la barra para predecir cómo acelera el carro. Luego, la diferencia entre la posición medida y la estimada corrige tanto la posición como la velocidad estimadas. De la misma forma, el error de ángulo corrige el ángulo y la velocidad angular de la barra. Con esta estructura de la ganancia $L$, la matriz $A-LC$ es triangular por bloques y permite ajustar por separado los polos de la barra y los del carro.
 
 Se implementó el observador en Arduino a $50\,\mathrm{Hz}$, mediante la misma discretización trapezoidal de la barra aplicada ahora al modelo de cuatro estados. Se conservó el retardo de entrada de dos muestras ($40\,\mathrm{ms}$), empleando en cada actualización los comandos efectivamente aplicados en $k-2$ y $k-3$ y las mediciones en $k$ y $k-1$. Se verificó que los cuatro polos discretos quedan dentro del círculo unitario.
 
-\subsection{Validación experimental}
+\subsubsection{Referencia experimental para la velocidad del carro}
 
-Se aplicó en lazo abierto la secuencia de pulsos del TP2, con escalones de PWM en ambos sentidos e intervalos de retorno al pulso de equilibrio de $1544\,\mu\mathrm{s}$. Para la comparación se utilizó el tramo inicial del ensayo 03, entre $0$ y $17{,}18\,\mathrm{s}$. En ese intervalo la posición medida se mantuvo entre aproximadamente $-0{,}4$ y $8{,}5\,\mathrm{cm}$.
+Para evaluar la velocidad estimada se precisaba de una referencia experimental, la idea era hacerlo a partir del sensor ultrasónico. Una primera idea era calcular cuánto cambió esa posición entre dos lecturas consecutivas y dividir por el tiempo transcurrido. Pero el problema es que las lecturas del ultrasónico tenían bastante ruido y podían variar apreciablemente de una muestra a la siguiente, incluso con el carro quieto. Al dividir esa diferencia por apenas $20\,\mathrm{ms}$, el ruido se traduce en saltos grandes en la velocidad calculada.
 
-Se simuló el observador discreto con la secuencia de PWM del ensayo y las mediciones registradas de ángulo y posición, inicializando esos dos estados con la primera medición y las velocidades en cero. En la Figura~\ref{fig:observador-completo-ensayo03}, el ángulo y la posición estimados siguen las mediciones, con valores de raíz del error cuadrático medio de aproximadamente $0{,}15^\circ$ y $0{,}23\,\mathrm{cm}$, respectivamente. Para comparar las velocidades se tomó la lectura del giroscopio y, para el carro, la diferencia de posición en una ventana de $100\,\mathrm{ms}$. Esta última señal es una aproximación de la velocidad, con ruido y retardo asociados a la medición de posición y al cálculo por diferencias.
+Para reducir ese efecto, se calculó cuánto se desplazó el carro en los últimos $100\,\mathrm{ms}$ (es decir, 5 muestras). En cada muestra se restó a la posición medida actual $p[k]$ la posición de cinco intervalos atrás, $p[k-5]$, y se dividió por el tiempo entre ambas lecturas:
+
+\begin{equation*}
+    v_{\mathrm{ref}}[k] = \frac{p[k]-p[k-5]}{0{,}1\,\mathrm{s}}.
+\end{equation*}
+
+La ventana se desplaza cada $20\,\mathrm{ms}$. En cada muestra, Arduino envía la velocidad media de los últimos $100\,\mathrm{ms}$ en la misma trama que la velocidad estimada por el observador en esa actualización. Como se mencionó en el TP1, aún carro quieto, las lecturas del ultrasónico presentan variaciones del orden de $2\,\mathrm{mm}$. Por lo que, una diferencia de $2\,\mathrm{mm}$ entre las posiciones usadas en el cálculo produce una velocidad aparente de $10\,\mathrm{cm/s}$ si se divide por $20\,\mathrm{ms}$ y de $2\,\mathrm{cm/s}$ si se divide por $100\,\mathrm{ms}$. La ventana más larga redujo la sensibilidad al ruido y permitió usar la velocidad media como referencia aproximada en los ensayos. Cuando la velocidad cambia rápidamente, el promedio suaviza esos cambios y puede diferir de la velocidad instantánea al final de la ventana. La medición que se usa para corregir los estados del carro es la posición.
+
+\subsubsection{Selección de polos del observador del carro}
+
+Para la barra se conservaron los polos del observador presentado en la Sección~\ref{sec:observador-servo-barra}. Para el carro, la configuración inicial se obtuvo aplicando el mismo criterio a su propia escala de tiempo, tomando como frecuencia de diseño $\omega_b = 2a_c$ y conservando $\zeta=0.58$ y el factor $1.25$ sobre la parte imaginaria. Las ganancias se calcularon por asignación de polos sobre el sistema dual de cada bloque.
+
+El criterio anterior dio como punto de partida el par complejo conjugado $-3{,}79 \pm j\,6{,}66\,\mathrm{s}^{-1}$. Para evaluar cómo cambiaba la estimación del carro, se probaron además dos pares de polos reales de una escala temporal similar, manteniendo fijos los polos del servo--barra.
+
+Para evaluar los tres pares de polos, en cada ensayo se comparó la posición
+estimada con la medida y la velocidad estimada con la referencia calculada
+sobre una ventana de $100\,\mathrm{ms}$. Además de calcular el error RMS,
+se observó cómo respondían las estimaciones durante los cambios de movimiento.
 
 \begin{figure}[H]
     \centering
-    % Exportar cuatro paneles con los datos de observador_completo_ensayo_03.mat.
-    % Usar la recurrencia discreta con las matrices de observador_completo.m.
-    % \includegraphics[width=0.95\textwidth]{imagenes/observador_completo_ensayo_03_simulacion.png}
-    \fbox{\parbox[c][5cm][c]{0.90\textwidth}{\centering
-        Ensayo 03: ángulo, velocidad angular, posición y velocidad del carro.\\
-        Superponer las mediciones o referencias experimentales y las estimaciones simuladas.}}
-    \caption{Comparación entre el observador simulado y los datos del ensayo 03.}
-    \label{fig:observador-completo-ensayo03}
-\end{figure}
-
-También se compararon tres configuraciones de polos usando las mismas mediciones. Como se observa en la Figura~\ref{fig:observador-completo-comparacion-polos}, las tres estimaciones de velocidad del carro presentan menos fluctuaciones que la señal obtenida por diferencias de posición. Las diferencias entre configuraciones se aprecian principalmente al terminar cada desplazamiento, donde cambia la forma en que la velocidad estimada vuelve a cero.
-
-\begin{figure}[H]
-    \centering
-    % Copiar TP3/Matlab/Imagenes/comparacion_polos_mismo_ensayo_03.png a imagenes/.
-    % \includegraphics[width=0.95\textwidth]{imagenes/comparacion_polos_mismo_ensayo_03.png}
-    \fbox{\parbox[c][4cm][c]{0.90\textwidth}{\centering
-        Comparación de las tres configuraciones de polos sobre el ensayo 03.\\
-        Posición y velocidad del carro.}}
-    \caption{Comparación de la estimación del movimiento del carro para tres configuraciones de polos.}
+    \figuraBorrador{0.70\textwidth}{imagenes/observador_completo_ensayo_01.eps}\par
+    {\small (a) $-3{,}79 \pm j\,6{,}66\,\mathrm{s}^{-1}$}\par\medskip
+    \figuraBorrador{0.70\textwidth}{imagenes/observador_completo_ensayo_02.eps}\par
+    {\small (b) $-5$ y $-7\,\mathrm{s}^{-1}$}\par\medskip
+    \figuraBorrador{0.70\textwidth}{imagenes/observador_completo_ensayo_03.eps}\par
+    {\small (c) $-3{,}7$ y $-6\,\mathrm{s}^{-1}$}\par\medskip
+    \caption{Posición y velocidad del carro estimadas con tres pares de polos a partir de las mismas mediciones del ensayo 03.}
     \label{fig:observador-completo-comparacion-polos}
 \end{figure}
 
-\section{Regulación del sistema completo sin referencia}
+En el tramo común de los tres ensayos ($0{,}5$ a $17{,}3\,\mathrm{s}$),
+el error RMS de posición fue de $0{,}235$, $0{,}214$ y
+$0{,}293\,\mathrm{cm}$ para los ensayos 01, 02 y 03, respectivamente.
+Para la velocidad, comparada con la referencia de $100\,\mathrm{ms}$
+una vez alineada en el tiempo, los errores fueron de $2{,}86$,
+$2{,}74$ y $2{,}99\,\mathrm{cm/s}$, respectivamente.
+
+El ensayo 02, con polos reales en $-5$ y $-7\,\mathrm{s}^{-1}$, obtuvo
+los menores errores RMS, con una ventaja pequeña respecto del ensayo 01.
+La posición estimada siguió de cerca a la medida y presentó menos
+oscilaciones. La velocidad estimada acompañó la evolución de la referencia
+aproximada, aunque con diferencias más visibles que en la posición. En las
+curvas del ensayo 02 no se observó el sobrepico que apareció con los polos
+conjugados. Ante cambios bruscos de posición, como los que se observan entre
+$15$ y $20\,\mathrm{s}$, la estimación con polos reales se atrasó un poco más.
+
+Para la implementación se priorizó el seguimiento durante los cambios
+bruscos de posición y se conservó el par conjugado del ensayo 01,
+$-3{,}79 \pm j\,6{,}66\,\mathrm{s}^{-1}$. El par real del ensayo 02
+también habría sido una opción adecuada por su buen seguimiento de la
+posición y su respuesta con menos oscilaciones.
+
+\subsubsection{Discretización por Tustin}
+Arduino actualiza la estimación una vez por muestra, cada $T_s = 20\,\mathrm{ms}$.
+Para aproximar el cambio del estado entre $k-1$ y $k$, el método de Tustin
+(regla del trapecio) promedia la dinámica evaluada en ambos extremos y
+multiplica ese promedio por el intervalo $T_s$. En particular, el aporte de
+la entrada es
+\[
+\frac{T_s}{2}B\bigl(u[k]+u[k-1]\bigr)
+\]
+Con el retardo de dos muestras, este aporte queda como:
+\[
+\frac{T_s}{2}B\bigl(u[k-2]+u[k-3]\bigr).
+\]
+El factor $T_s/2$ aparece porque se promedia la dinámica en los dos extremos
+y se multiplica por $T_s$.
+
+Tomando la ecuación \eqref{eq:obs_continuo} y juntando los términos que dependen de $\hat{x}$, se obtiene:
+
+\begin{equation*}
+    \boldsymbol{\dot{\hat x}} = (A-LC) \ \boldsymbol{\hat{x}} + Bu + L\boldsymbol{y}
+\end{equation*}
+
+Al aplicar la transformada de Laplace a la ecuación anterior, se obtiene lo siguiente:
+
+\begin{equation*}
+    s \boldsymbol{\hat{X}} = (A-LC)\ \boldsymbol{\hat{X}} + BU + L \boldsymbol{Y}
+\end{equation*}
+
+En este punto, para escribir el despeje de forma más compacta, se define $F = A - LC$, $h = T_s/2$.
+
+Para hallar una ecuación en diferencias por Tustin se aplica la transformada Z a la ecuación anterior considerando $s = \frac{2}{T_s} \frac{z-1}{z+1} = \frac{1}{h} \frac{z-1}{z+1}$. Para que la expresión final del estado actual quede en función de variables de instantes anteriores se multiplica por $z^{-1}$ en el numerador y denominador de la expresión anterior. Reemplazando todo en la ecuación en el dominio de Laplace, se obtiene que:
+
+\begin{equation*}
+    \frac{1}{h} \frac{1-z^{-1}}{1+z^{-1}} \boldsymbol{\hat{X}} = F \boldsymbol{\hat{X}} + BU + L \boldsymbol{Y}
+\end{equation*}
+
+Al trabajar la expresión pasando términos y distribuyendo, se llega a lo siguiente:
+
+\begin{equation*}
+    \boldsymbol{\hat{X}} - z^{-1} \boldsymbol{\hat{X}} = hF[\boldsymbol{\hat{X}} + z^{-1} \boldsymbol{\hat{X}}] + hB[U + z^{-1}U] + hL[\boldsymbol{Y} + z^{-1} \boldsymbol{Y}]
+\end{equation*}
+
+De la cual, al antitransformar, se obtiene la siguiente ecuación en diferencias:
+
+\begin{equation*}
+    \boldsymbol{\hat{x}}[k] - \boldsymbol{\hat{x}}[k-1] = hF(\boldsymbol{\hat{x}}[k] + \boldsymbol{\hat{x}}[k-1]) + hB (u[k] + u[k-1]) + hL (\boldsymbol{y}[k] + \boldsymbol{y}[k-1])
+\end{equation*}
+
+Trabajando esta expresión se obtiene:
+
+\begin{equation*}
+    (I-hF) \ \boldsymbol{\hat{x}}[k] = (I+hF) \ \boldsymbol{\hat{x}}[k-1] + hB (u[k] + u[k-1]) + hL (\boldsymbol{y}[k] + \boldsymbol{y}[k-1])
+\end{equation*}
+
+En este punto, para simplificar el desarrollo, se decidió definir $M = I - hF$. Luego se multiplica a ambos lados de la ecuación por $M^{-1}$ y se obtiene lo siguiente:
+
+\begin{equation*}
+    \boldsymbol{\hat{x}}[k] = M^{-1}(I+hF) \ \boldsymbol{\hat{x}}[k-1] + M^{-1}hB \ (u[k] + u[k-1]) + M^{-1}hL \ (\boldsymbol{y}[k] + \boldsymbol{y}[k-1])
+\end{equation*}
+
+Luego, llamando a las matrices que multiplican a cada término como: 
+
+\begin{equation*}
+    A_d = M^{-1}(I + hF), \qquad B_u = M^{-1}hB, \qquad B_y = M^{-1}hL
+\end{equation*}
+
+Y considerando un retardo de dos muestras en la acción de control aplicada tal como se mencionó anteriormente, de manera que $u[k] = u[k-2]$ y $u[k-1] = u[k-3]$, se obtiene la ecuación en diferencias que permite estimar el vector de estados en cada ciclo:
+
+\begin{equation*}
+    \boldsymbol{\hat x}[k] = A_d \ \boldsymbol{\hat x}[k-1] + B_u (u[k-2] + u[k-3]) + B_y (\boldsymbol{y}[k] + \boldsymbol{y}[k-1])
+\end{equation*}\\
+
+La corrección $L(\boldsymbol{y}-C\boldsymbol{\hat x})$ queda incorporada en la actualización discreta. El término $-LC\boldsymbol{\hat x}$ se agrupa con la dinámica del estado en $F=A-LC$ y queda reflejado en $A_d$. El aporte $L\boldsymbol{y}$ de las mediciones queda representado por $B_y$ en la ecuación discreta.
+
+Con estas matrices, Arduino calcula la nueva estimación a partir del estado estimado en la muestra anterior, los dos comandos retrasados según el modelo y los vectores de medición de la muestra actual y la anterior. Cada vector $\boldsymbol{y}$ contiene el ángulo de la barra obtenido con el filtro complementario de la IMU y la posición del carro medida con el sensor ultrasónico, porque ambas señales se usan para corregir la estimación del observador completo.
+
+Para verificar la estabilidad del observador discreto, se convierte cada
+polo continuo $p_{\mathrm{obs},i}$ en su equivalente discreto $z_i$ mediante
+\begin{equation*}
+z_i = \frac{1 + \frac{T_s}{2} \,p_{\mathrm{obs},i}}{1 - \frac{T_s}{2} \,p_{\mathrm{obs},i}},
+\end{equation*}
+Al efectuar los cálculos, los polos discretos del observador obtenidos son:
+
+\begin{equation*}
+    z_1 = 0,34 + 0,53 j, \quad z_2 = 0,34 - 0,53 j, \quad z_3 = 0,92 + 0,12 j, \quad z_4 = 0,92 - 0,12 j
+\end{equation*}
+
+Con lo cual se verifica que luego de la discretización todos los polos son estables dado que todos verifican que $|z_i| < 1$, ubicándose dentro del círculo unitario.
+
+El controlador usa luego estas estimaciones para realimentar el estado. El observador recibe el comando que se envió al servomotor, después de limitar y redondear el ancho de pulso respecto del centro calibrado.
+% Pendiente: incorporar gráficos comparativos de los ensayos y revisar la
+% selección de polos al ampliar el observador a la planta con carrito.
+
+\section{Regulación del sistema completo sin referencia} % Esta sección está OK
 \label{sec:regulacion-sin-referencia}
 
-\subsection{Diseño e implementación del regulador}
-Se considera el estado completo $x = [\theta\;\omega\;p\;v]^T$, donde el ángulo y la velocidad angular se expresan en radianes y radianes por segundo, y la posición y velocidad del carrito en centímetros y centímetros por segundo. La posición se mide respecto del centro elegido. Se implementa la ley
-\begin{equation}
-    u_k = -K\hat{x}_k,
-\end{equation}
-con $u$ expresado como variación del ancho de pulso respecto del equilibrio de $1544\,\mu\mathrm{s}$. Se emplea el observador completo previamente implementado, con período de muestreo $T_s = 20\,\mathrm{ms}$ y compensación del retardo de planta de dos muestras. El observador recibe el comando efectivamente aplicado, luego de la saturación y el redondeo. En esta etapa no se incorpora referencia ni acción integral.
+Para el diseño de este y de los demás controladores utilizados en el trabajo práctico se utilizó el método de \textit{pole placement}, el cual consiste en calcular la matriz de ganancias $K$ adecuada para fijar los coeficientes del polinomio característico necesarios para así tener los polos a lazo cerrado deseados. Para más detalles sobre este método, ver el Apéndice \ref{sec:pole_placement}.
 
-La primera selección de polos continuos fue $\{-1,-1.5,-20,-25\}\,\mathrm{s}^{-1}$. En el ensayo inicial, luego de desplazar manualmente el carrito, se observaron posiciones alejadas del origen que persistían sin retorno. Por ejemplo, entre aproximadamente $32$ y $43\,\mathrm{s}$ el carrito permaneció cerca de $+15\,\mathrm{cm}$, con una acción de control de unos $-38\,\mu\mathrm{s}$. Según la observación experimental del equipo, se requieren variaciones de pulso del orden de $50$ a $60\,\mu\mathrm{s}$ para iniciar el movimiento. El resultado es compatible con una acción insuficiente para vencer el rozamiento estático, fenómeno no representado en el modelo lineal nominal.
+\subsection{Diseño e implementación del regulador}
+Se consideró el estado completo $x = [\theta\;\omega\;p\;v]^T$, donde el ángulo y la velocidad angular se expresan en \(\mathrm{rad}\) y \(\mathrm{rad/s}\), y la posición y velocidad del carrito en \(\mathrm{cm}\) y \(\mathrm{cm/s}\). La posición se mide respecto del centro elegido. 
+
+Se implementó la ley $u_k = -K\hat{x}_k$, con $u$ expresado como variación del ancho de pulso respecto del equilibrio de $1544\,\mu\mathrm{s}$. Se empleó el observador completo previamente implementado, con período de muestreo $T_s = 20\,\mathrm{ms}$ y un retardo de dos muestras en la entrada del observador. 
+
+La primera selección de polos continuos fue $\{-1,-1.5,-20,-25\}\,\mathrm{s}^{-1}$. Al empujar manualmente el carrito, la barra se inclinó poco y el carrito podía quedar detenido lejos del origen. Por ejemplo, entre $32$ y $43\,\mathrm{s}$ la posición media fue de $+14.7\,\mathrm{cm}$, la inclinación se mantuvo cerca de $-1^\circ$ y el comando aplicado fue de unos $-38\,\mu\mathrm{s}$ respecto del equilibrio. Durante las pruebas con secuencias de comandos para identificar la dinámica del carrito en el TP2, se había observado que una variación del pulso del orden de $40\,\mu\mathrm{s}$ era insuficiente para poner el carro en movimiento desde el reposo debido a que en ciertas ocasiones no lograba romper el rozamiento estático del mismo. A partir de esto, se infirió que la respuesta observada es compatible con una inclinación insuficiente para vencer el rozamiento estático, que el modelo lineal nominal no representa.
+
+En la Figura~\ref{fig:controlador-sin-referencia-ensayo-01} se muestra la respuesta correspondiente al ensayo 01.
+
+\begin{figure}[H]
+    \centering
+    \figuraBorrador{\textwidth}{imagenes/controlador_sin_referencia_ensayo_01.eps}
+    \caption{Respuesta del sistema con el primer regulador sin referencia durante el ensayo 01. Se muestran el ángulo, la velocidad angular, la posición y la velocidad del carrito, junto con el comando al servo.}
+    \label{fig:controlador-sin-referencia-ensayo-01}
+\end{figure}
 
 Para aumentar la rapidez de corrección se reubicaron los polos en
-\begin{equation}
+\begin{equation*}
     p_{\mathrm{control}} = \{-4,-8,-20,-25\}\,\mathrm{s}^{-1},
-\end{equation}
-mediante \texttt{place(A,B,polos\_controlador)}. La ganancia resultante, respetando el orden y las unidades anteriores, es
-\begin{equation}
+\end{equation*}
+mediante \texttt{place(A,B,polos\_controlador)}. La ganancia resultante, respetando el orden y las unidades anteriores, fue de
+\begin{equation*}
     K = \begin{bmatrix}
     -110.6580 & 5.6202 & 32.2181 & 9.0821
     \end{bmatrix}.
-\end{equation}
-En particular, la ganancia de posición aumenta de aproximadamente $1.51$ a $32.22\,\mu\mathrm{s}/\mathrm{cm}$. El cambio modifica las cuatro ganancias conjuntamente; la mejora no se atribuye únicamente al término de posición.
+\end{equation*}
+En particular, la ganancia de posición aumentó de aproximadamente $1.51$ a $32.22\,\mu\mathrm{s}/\mathrm{cm}$. El cambio modificó las cuatro ganancias conjuntamente.
 
 \subsection{Respuesta experimental ante perturbaciones}
-El registro \texttt{controlador\_sin\_referencia\_ensayo\_02.mat} contiene aproximadamente $34\,\mathrm{s}$ de ensayo con desplazamientos manuales del carrito en ambos sentidos. Se observan excursiones de posición entre aproximadamente $-11$ y $+12\,\mathrm{cm}$, seguidas por retornos hacia el origen y respuestas amortiguadas, sin crecimiento sostenido de las oscilaciones en el registro. A diferencia del ensayo inicial, el carrito no permanece detenido lejos del centro. En los últimos dos segundos, la posición media medida es de aproximadamente $-0.36\,\mathrm{cm}$.
+El registro \texttt{controlador\_sin\_referencia\_ensayo\_02.mat} contiene aproximadamente $34\,\mathrm{s}$ de ensayo con desplazamientos manuales del carrito en ambos sentidos. Se observan excursiones de posición entre aproximadamente $-11$ y $+12\,\mathrm{cm}$, seguidas por retornos hacia el origen y respuestas amortiguadas, sin crecimiento sostenido de las oscilaciones en el registro. En los últimos dos segundos, la posición media medida es de aproximadamente $-0.40\,\mathrm{cm}$.
 
-Las estimaciones acompañan las mediciones durante las perturbaciones. La raíz del error cuadrático medio es de aproximadamente $0.14^\circ$ para el ángulo y $1.15\,\mathrm{cm}$ para la posición, considerando todo el registro. La velocidad estimada presenta menos fluctuaciones que la obtenida por diferencias de posición sobre una ventana de $100\,\mathrm{ms}$. Esta última señal es una referencia aproximada y retardada.
+Las estimaciones acompañan las mediciones durante las perturbaciones. La raíz del error cuadrático medio es de aproximadamente $0.14^\circ$ para el ángulo y $1.15\,\mathrm{cm}$ para la posición, considerando todo el registro.
 
 El comando aplicado coincide con el pedido dentro de la cuantización del pulso. Sus extremos son aproximadamente $-439$ y $+402\,\mu\mathrm{s}$ respecto del equilibrio: no se alcanza la saturación configurada de $[-444,456]\,\mu\mathrm{s}$, aunque se aproxima al límite inferior. Esto deja un margen reducido ante perturbaciones mayores.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
     \centering
-    % Pendiente: reemplazar el recuadro por la figura definitiva del ensayo 02.
-    % \includegraphics[width=\textwidth]{imagenes/controlador_sin_referencia_ensayo_02.png}
-    \fbox{\parbox[c][8cm][c]{0.92\textwidth}{\centering
-        Espacio reservado para las respuestas del ensayo 02.\\[0.5em]
-        Ángulo, velocidad angular, posición y velocidad: medidos y estimados.\\[0.5em]
-        Comando pedido y aplicado en función del tiempo.}}
+    \figuraBorrador{\textwidth}{imagenes/controlador_sin_referencia_ensayo_02.eps}
     \caption{Regulación sin referencia ante perturbaciones manuales en ambos sentidos, con polos $\{-4,-8,-20,-25\}\,\mathrm{s}^{-1}$. Figura pendiente de incorporación.}
     \label{fig:regulacion-sin-referencia-ensayo02}
 \end{figure}
 
+Durante los golpes del ensayo 02, las estimaciones del ángulo y de la velocidad angular de la barra siguieron de cerca las señales de la IMU. En todo el registro, los errores RMS fueron de $0{,}14^\circ$ en el ángulo, $4{,}6^\circ/\mathrm{s}$ en la velocidad angular y $1{,}15\,\mathrm{cm}$ en la posición del carro. Los picos de posición estimada se produjeron $80\,\mathrm{ms}$ y $60\,\mathrm{ms}$ después de los picos medidos en los golpes positivo y negativo, respectivamente. La mayor diferencia entre ambas curvas se observó justo después del golpe, mientras el carro se alejaba del centro. 
+
+Una posible explicación es que el golpe actúa como una perturbación externa que el modelo del observador no recibe como entrada. El observador comienza a corregir la estimación cuando el desplazamiento se refleja en la posición medida, y la corrección se incorpora en las muestras siguientes. Durante el retorno hacia el centro y las oscilaciones posteriores, la posición estimada volvió a seguir de cerca a la medida. 
+
+Por otro lado, la velocidad estimada acompañó la evolución general de la referencia calculada sobre $100\,\mathrm{ms}$, con picos de menor magnitud. En el golpe positivo, el pico estimado fue de $19\,\mathrm{cm/s}$ y el de la referencia de $58\,\mathrm{cm/s}$. En el golpe negativo, los valores fueron de $-17$ y $-39\,\mathrm{cm/s}$, respectivamente.
+
+
 \subsection{Comparación con la simulación}
 
-Para representar el golpe se introdujo un impulso en la ecuación de la velocidad del carro. En el modelo nominal en lazo cerrado, esto equivale a iniciar la simulación con un salto $\Delta v$ en la velocidad, partiendo del equilibrio en los demás estados:
-\begin{equation}
-    x(t) = e^{(A-BK)t}\begin{bmatrix}0 & 0 & 0 & \Delta v\end{bmatrix}^{T},
-    \qquad t \geq 0.
-\end{equation}
-Se tomó como referencia el modelo lineal continuo con realimentación del estado, sin retardo ni límites del actuador. Para ajustar los impulsos se eligieron dos picos del ensayo 02, uno de $+11{,}77\,\mathrm{cm}$ a los $19{,}84\,\mathrm{s}$ y otro de $-10{,}97\,\mathrm{cm}$ a los $22{,}84\,\mathrm{s}$. Al evaluar la simulación cada $20\,\mathrm{ms}$, los saltos de velocidad que reproducen esos desplazamientos son aproximadamente $+111\,\mathrm{cm/s}$ y $-104\,\mathrm{cm/s}$. Son amplitudes equivalentes ajustadas a partir de la posición.
+La simulación se implementó en MATLAB a partir del modelo lineal del conjunto carro--barra con el mismo observador y la misma ganancia que se usaron en el ensayo 02. Cada $20\,\mathrm{ms}$, la planta simulada entrega el ángulo y la posición al observador. Este actualiza su estimación con esas mediciones y con el historial del pulso aplicado, usando el retardo de dos muestras del Arduino. El regulador calcula $u_k=-K\hat{x}_k$. El pulso se limita, se redondea y se mantiene constante hasta la muestra siguiente. 
 
-En la simulación, el máximo desplazamiento se alcanza unos $0{,}22\,\mathrm{s}$ después del impulso y el carro vuelve al origen sin cruzarlo. En el ensayo, luego de los picos elegidos, el carro cruza el origen y llega aproximadamente a $-4{,}28\,\mathrm{cm}$ y $+3{,}37\,\mathrm{cm}$, respectivamente. La Figura~\ref{fig:regulacion-sin-referencia-simulacion} compara el retorno y la evolución de los otros estados.
+Para representar cada golpe se inició la simulación con el carro en el centro, la barra en equilibrio y un salto $\Delta v$ en la velocidad del carro. El observador partió del reposo y empezó a corregir su estimación al detectar el desplazamiento. Se repitió la simulación con distintos valores de $\Delta v$ hasta igualar el pico de posición del ensayo en cada sentido. Para los picos de $+11{,}77$ y $-10{,}97\,\mathrm{cm}$ se obtuvieron velocidades iniciales de aproximadamente $+68{,}5$ y $-63{,}8\,\mathrm{cm/s}$, respectivamente.
 
-\begin{figure}[htbp]
+La Figura~\ref{fig:regulacion-sin-referencia-simulacion} superpone los cuatro estados y el pulso aplicado. El tiempo cero se fijó en el pico de posición de cada curva para comparar el retorno. En ambos casos, la velocidad del carro se calculó a partir del desplazamiento en los últimos $100\,\mathrm{ms}$.
+
+\begin{figure}[H]
     \centering
-    % Usar el ensayo 02 y la simulacion dada por la ecuacion anterior.
-    % Dos columnas (golpes en ambos sentidos), cuatro filas (theta, omega, p, v).
-    % Alinear las curvas por el pico principal de posicion. Para v experimental,
-    % usar la diferencia de posicion calculada sobre una ventana de 100 ms.
-    % \includegraphics[width=0.95\textwidth]{imagenes/controlador_sin_referencia_impulsos_comparacion.png}
-    \fbox{\parbox[c][5cm][c]{0.90\textwidth}{\centering
-        Ensayo 02 y simulación de los impulsos en ambos sentidos.\\
-        Comparar ángulo, velocidad angular, posición y velocidad del carro.}}
-    \caption{Comparación de los cuatro estados ante impulsos en ambos sentidos. El tiempo se mide respecto del máximo desplazamiento en el sentido del golpe.}
+    \includegraphics[width=0.95\textwidth]{imagenes/controlador_sin_referencia_impulsos_comparacion.eps}
+    \caption{Respuesta medida y simulada ante golpes al carro en ambos sentidos.}
     \label{fig:regulacion-sin-referencia-simulacion}
 \end{figure}
 
-\section{Seguimiento de referencias}
+La velocidad angular de la barra muestra una respuesta inicial similar en el ensayo y en la simulación. La posición también sigue una evolución parecida hasta el máximo desplazamiento, que se usó para ajustar el golpe. Durante el retorno aparece la diferencia más clara: el carro simulado se acerca al centro sin cruzarlo, mientras que en el ensayo lo sobrepasa en ambos sentidos.
+
+El ángulo de la barra y el pulso aplicado muestran menos oscilaciones en la simulación y vuelven antes a valores cercanos al equilibrio. En el ensayo, esas variaciones persisten durante el retorno. En conjunto, la respuesta simulada se atenúa más rápido y resulta menos oscilatoria que la observada.
+
+La velocidad del carro es la señal más difícil de comparar. En la simulación, el golpe se representa mediante un cambio instantáneo de velocidad. En el ensayo, la velocidad se obtiene del desplazamiento en una ventana de $100\,\mathrm{ms}$. Al aplicar esa misma ventana a la posición simulada, las curvas se parecen más, aunque todavía difieren en la amplitud del pico, especialmente en el golpe hacia el lado negativo.
+
+En conclusión, la simulación resultó siendo menos oscilatoria y más rápida de lo que es la planta real. Esto se podría deber a que igualar el pico de posición permite comparar golpes de magnitud similar. En ese instante, el ángulo y la velocidad angular de la barra pueden ser distintos en el ensayo y en la simulación, lo que cambia el pulso que aplica el regulador durante el retorno. Además, en el montaje pueden intervenir retardos del actuador y de la medición, así como el rozamiento estático del carro. Estos efectos podrían contribuir a que el carro real sobrepase el centro y tarde más en estabilizarse.
+
+\section{Seguimiento de referencias} % Esta sección está OK
 \label{sec:seguimiento-referencias}
+Una vez que se logró controlar y estabilizar el carrito en torno al punto inicial, se agregó al sistema una componente adicional que es una referencia externa a la cual el carrito tenderá a relajarse.
 
 \subsection{Diseño del controlador}
 
-Se conservó la ganancia $K$ del regulador sin referencia y se agregó un término de prealimentación para comandar la posición del carro:
-\begin{equation}
-    u_k = -K\hat{x}_k + F_r p_{\mathrm{ref},k}.
-\end{equation}
-Para calcular $F_r$ se consideró el régimen permanente del modelo nominal. Con $C_p = \begin{bmatrix}0 & 0 & 1 & 0\end{bmatrix}$, imponer $p = p_{\mathrm{ref}}$ da
-\begin{equation}
-    F_r = \bigl[-C_p(A-BK)^{-1}B\bigr]^{-1}
-        = 32{,}22\,\mu\mathrm{s}/\mathrm{cm}.
-\end{equation}
-Este valor coincide con la componente de posición de $K$. Se mantuvieron el período de muestreo de $20\,\mathrm{ms}$ y el observador de cuatro estados, al que se le informa el comando aplicado luego de saturar y redondear.
+El regulador anterior llevaba el carrito al origen. El objetivo de esta sección es poder decidir en qué posición debe quedar. Para plantear el problema, se reunieron los dos valores deseados en $r=[\theta_{\mathrm{ref}},\,p_{\mathrm{ref}}]^T$ y las dos salidas en $y=[\theta,\,p]^T$. En cada muestra, la ganancia $K$ sigue actuando sobre los estados estimados $\hat{x}_k$, mientras que el término $Fr_k$ agrega al comando un aporte calculado a partir de la referencia.
+\begin{equation*}
+    u_k=-K\hat{x}_k+Fr_k.
+\end{equation*}
 
-Para mantener al carro en una posición constante, su velocidad y su aceleración deben ser nulas. Según la ecuación $\dot v = K_c(180/\pi)\theta - a_c v$, esto exige que la barra quede horizontal en régimen permanente. Por lo tanto, los pares de referencias constantes compatibles con el equilibrio son $(\theta_{\mathrm{ref}},p_{\mathrm{ref}})=(0,p_{\mathrm{ref}})$. Durante el transitorio la barra se inclina para mover el carro.
+Para elegir $F$, se parte de una consigna fija y en lo que pasa cuando el movimiento termina. A esto, se le llama $y_\infty$ a los valores finales del ángulo y la posición. En el modelo nominal, $y_\infty=G_0\cdot Fr$. La matriz $G_0$ indica cuánto cambia cada salida en el equilibrio por cada unidad de comando adicional $Fr$ (básicamente, cuán desplazado queda el carrito del origen cuando se establece). La matriz $C$ selecciona el ángulo y la posición del vector de estados.
+
+\begin{equation*}
+    G_0=-C(A-BK)^{-1}B,\qquad
+    C=\begin{bmatrix}1&0&0&0\\0&0&1&0\end{bmatrix}.
+\end{equation*}
+Para que el carrito quede quieto, tanto su velocidad como su aceleración deben ser cero. Así, $\dot p=v=0$ y la ecuación $\dot v=K_c(180/\pi)\theta-a_cv=0$ obliga a que $\theta=0$. Si la barra quedara inclinada, el carrito volvería a moverse. En cambio, con la barra horizontal, el carrito puede quedar quieto en la posición elegida.
+
+Para ese equilibrio, $x_\infty=[0,\,0,\,p_\infty,\,0]^T$ y el comando $u$ vale cero respecto del pulso de equilibrio. Por eso, el aporte $Fr$ debe compensar el término $-K_p p_\infty$, donde $K_p$ es la ganancia de posición. De ahí sale $Fr=K_p p_\infty$. Entonces, un aporte $Fr$ produce una posición final $p_\infty=Fr/K_p$ y un ángulo final $\theta_\infty=0$.
+
+Como hay un solo comando y solo la posición final varía con él, $G_0$ tiene rango uno. Para calcular $F$ se usó la pseudoinversa $G_0^\dagger$. El producto $G_0\cdot F$ muestra qué valores finales se obtienen al pedir las dos referencias.
+
+\begin{equation*}
+    G_0=\begin{bmatrix}0\\1/K_p\end{bmatrix},\qquad
+    F=G_0^\dagger=\begin{bmatrix}0&K_p\end{bmatrix},\qquad
+    G_0\cdot F=\begin{bmatrix}0&0\\0&1\end{bmatrix}.
+\end{equation*}
+
+Al multiplicar $G_0\cdot F$ por $r$, resulta $y_\infty=[0,\,p_{\mathrm{ref}}]^T$. Por eso, en el ensayo se fijó la referencia angular en cero y se cambió la referencia de posición. La barra se inclina para desplazar el carrito y vuelve a la horizontal al terminar el movimiento, en el modelo nominal. A $50\,\mathrm{Hz}$, el término que se suma al comando es $K_p \cdot p_{\mathrm{ref}}$, con $K_p=32{,}22\,\mu\mathrm{s}/\mathrm{cm}$. El observador recibe el comando aplicado luego de saturar y redondear.
+
+En el Apéndice \ref{sec:lim_control_ref} se mencionan algunas limitaciones adicionales que presentan este tipo de controladores.
 
 \subsection{Respuesta experimental}
 
@@ -569,99 +823,169 @@ Se ensayó la secuencia $-7$, $+3$, $+8$ y $-3\,\mathrm{cm}$, con cambios de ref
 
 \begin{figure}[H]
     \centering
-    % Fuente: TP3/Matlab/Mediciones/controlador_con_referencia_secuencia_escalones_ensayo_01.mat
-    % Cuatro paneles: theta (d1/d2), omega (d3/d4), p (d5/d6), v (d7/d8).
-    % Superponer p_ref en el panel de posicion y theta_ref=0 en el de angulo.
-    % Para v, d7 es la aproximacion experimental por ventana de 100 ms.
-    % \includegraphics[width=0.95\textwidth]{imagenes/controlador_con_referencia_secuencia_escalones_ensayo_01.png}
-    \fbox{\parbox[c][5cm][c]{0.90\textwidth}{\centering
-        Respuesta de los cuatro estados a la secuencia de escalones.\\
-        Superponer los datos experimentales, las estimaciones y las referencias de ángulo y posición.}}
+    \includegraphics[width=\textwidth]{imagenes/controlador_con_referencia_secuencia_escalones_ensayo_01.eps}
     \caption{Seguimiento de escalones de posición con $\theta_{\mathrm{ref}}=0$.}
     \label{fig:seguimiento-referencia-escalones}
 \end{figure}
 
-En los últimos dos segundos de cada tramo se obtuvieron posiciones medias de $-7{,}60$, $+3{,}46$, $+7{,}28$ y $-3{,}48\,\mathrm{cm}$, respectivamente. El ángulo medio de la barra se mantuvo a menos de $0{,}6^\circ$ de la horizontal en esos intervalos. El mayor apartamiento transitorio se observó en el último cambio, cuando el carro llegó a $-11{,}51\,\mathrm{cm}$ antes de volver hacia la referencia de $-3\,\mathrm{cm}$.
+En la Figura~\ref{fig:seguimiento-referencia-escalones} se ve que el carro se desplaza hacia la nueva consigna cada vez que cambia la referencia. En esos instantes, la barra se inclina y la velocidad del carro aumenta en el sentido del movimiento. A medida que el carro se acerca a la posición pedida, la barra vuelve a quedar casi horizontal y la velocidad cae hacia cero. La velocidad estimada permite ver esa tendencia con menos fluctuaciones que la calculada a partir de la posición medida.
 
-El comando aplicado se mantuvo entre $-341$ y $+334\,\mu\mathrm{s}$ respecto del equilibrio, dentro de los límites del actuador. La prealimentación permite llevar el carro a distintos puntos de operación, aunque en este ensayo quedó un error medio de posición de entre $0{,}46$ y $0{,}72\,\mathrm{cm}$ en valor absoluto. La ganancia $F_r$ se calculó para el modelo nominal y el controlador carece de acción integral para corregir ese error residual.
+Entre movimientos, la posición sigue cerca de la línea de referencia, con diferencias medias de entre $0{,}46$ y $0{,}72\,\mathrm{cm}$ en valor absoluto. Esas diferencias se aprecian en los tramos planos de la figura. La prealimentación se calculó con el modelo nominal y, cuando queda un error de posición en el equipo real, el regulador carece de acción integral para corregirlo.
 
-\section{Después vemos qué hacemos con esto.}
+Después del último cambio, a los $24\,\mathrm{s}$, se observan nuevas excursiones (provocadas por perturbaciones externas para ver cómo reaccionaba el sistema) mientras la consigna sigue fija en $-3\,\mathrm{cm}$. El pulso registrado en el ensayo se mantuvo entre $-341$ y $+334\,\mu\mathrm{s}$ respecto del equilibrio, dentro de los límites configurados del actuador.
 
-\subsection{Estructura del Regulador y Asignación de Polos}
-A partir del modelo de estados de la planta servomotor--barra de segundo orden ($\dot{x} = A x + B u$, con $x = [\theta \quad \omega]^T$), se plantea una ley de control por realimentación de estados utilizando las estimaciones proporcionadas por el observador ($\hat{x}$):
-\begin{equation}
-u = -K \hat{x} = -k_\theta \hat{\theta} - k_\omega \hat{\omega}
-\end{equation}
-Al sustituir la ley de control en la dinámica de la planta, se obtiene la matriz de lazo cerrado $A_{\text{cl}} = A - B K$. Mediante la selección de las ganancias $K$ por asignación de autovalores, se modifican los coeficientes de rigidez y amortiguamiento propios del sistema físico, fijando la dinámica transitoria deseada.
+\section{Control con acción integral} % Está OK esta sección.
 
-\subsection{Limitaciones del Seguimiento por Prealimentación ($F$)}
-Para lograr el seguimiento de una referencia angular $r$, se añade una ganancia de escala de entrada $F$, resultando en la ley $u = -K \hat{x} + F r$. En régimen permanente ($\dot{x} = 0$), el valor nominal de $F$ para obtener ganancia unitaria se calcula mediante:
-\begin{equation}
-F = \left( -C (A - B K)^{-1} B \right)^{-1}
-\end{equation}
-Esta estrategia opera en lazo abierto respecto al error persistente de la planta real. Como las variables de estado instantáneas ($\theta$ y $\omega$) no poseen memoria del tiempo transcurrido, si el servomotor se detiene antes de alcanzar la posición deseada debido a fricción estática (\textit{stiction}) o desajustes de modelo, la velocidad angular se anula ($\omega = 0$). Al ser la velocidad nula y el ángulo constante, la orden $u$ se estanca en un valor fijo e insuficiente para vencer el rozamiento, generando un error permanente en estado estacionario.
+\subsection{Diseño e implementación}
 
-\subsection{Ampliación del Espacio de Estados con Acción Integral}
-Con el objetivo de garantizar error nulo en estado estacionario ante perturbaciones o discrepancias de modelado, se expande el espacio de estados integrando la dinámica del error de seguimiento $e(t) = r(t) - y(t)$:
-\begin{equation}
-q(t) = \int_{0}^{t} (r(\tau) - y(\tau)) \, d\tau \implies \dot{q}(t) = r(t) - C x(t)
-\end{equation}
-Definiendo el vector de estados ampliado $x_{\text{amp}}(t) = [\theta(t) \quad \omega(t) \quad q(t)]^T$, la representación del sistema de orden $3 \times 3$ resulta:
-\begin{equation}
+Al agregar acción integral al controlador implementado es posible lograr seguimiento de referencias con error nulo en estado estacionario, independientemente de las posibles perturbaciones que puedan surgir en la planta y a la precisión del modelo obtenido. Volviendo al controlador más robusto frente a este tipo de variaciones.
+
+Para ello se agrega una variable extra al modelo en espacio de estados que representa la integral del error de seguimiento $e(t) = r(t) - y(t)$. Dicha variable se define matemáticamente como:
+
+\begin{equation*}
+    q(t) = \int_{0}^{t} (r(\tau) - y(\tau)) \, d\tau \implies \dot{q}(t) = e(t) = r(t) - C x(t)
+\end{equation*}
+
+Con esta nueva variable, el modelo en espacio de estados extendido se expresa como:
+
+\begin{equation*}
 \begin{bmatrix} \dot{x}(t) \\ \dot{q}(t) \end{bmatrix} = \begin{bmatrix} A & \mathbf{0} \\ -C & 0 \end{bmatrix} \begin{bmatrix} x(t) \\ q(t) \end{bmatrix} + \begin{bmatrix} B \\ 0 \end{bmatrix} u(t) + \begin{bmatrix} \mathbf{0} \\ 1 \end{bmatrix} r(t)
-\end{equation}
-La ley de control ampliada adopta la forma $u(t) = -K \hat{x}(t) + H q(t)$, donde $H$ representa la ganancia asociada al estado acumulador. De esta manera, mientras persista cualquier diferencia entre la referencia y la salida real ($r \neq y$), el estado $q(t)$ incrementa continuamente su valor, aumentando la acción de control ejercida sobre el servomotor hasta vencer la resistencia mecánica y anular por completo el error residual.
+\end{equation*}
 
-\subsection{Fundamentación Matemática de la Asignación de Polos (\texttt{place})}
+Donde $C = \begin{bmatrix} 0 & 0 & 1 & 0 \end{bmatrix}$ dado que únicamente se desea controlar la posición del carro; el resto de matrices son las ya definidas en la ecuación \eqref{eq:matrices_ss}.
 
-Para calcular analíticamente las ganancias de realimentación ampliada $K_{\text{amp}} = [k_\theta \quad k_\omega \quad -H]$, se considera el sistema linealizado continuo de la planta servomotor--barra de segundo orden ampliado con la dinámica del integrador del error:
-\begin{equation}
-\begin{bmatrix} \dot{\theta} \\ \ddot{\theta} \\ \dot{q} \end{bmatrix} = 
-\underbrace{\begin{bmatrix} 0 & 1 & 0 \\ -a_0 & -a_1 & 0 \\ -1 & 0 & 0 \end{bmatrix}}_{A_{\text{amp}}} 
-\begin{bmatrix} \theta \\ \dot{\theta} \\ q \end{bmatrix} + 
-\underbrace{\begin{bmatrix} 0 \\ b \\ 0 \end{bmatrix}}_{B_{\text{amp}}} u + 
-\begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} r
-\end{equation}
-donde $a_0 = 967.5$, $a_1 = 50.12$ y $b = 36.82 \frac{\pi}{180} \approx 0.6426$.
+La ley de control ampliada adopta la forma $u(t) = -K \hat{x}(t) + K_i q(t)$, donde $K_i$ representa la ganancia asociada al estado acumulador. De esta manera, mientras persista cualquier diferencia entre la referencia y la salida real ($r \neq y$), el estado $q(t)$ incrementa continuamente su valor, aumentando la acción de control ejercida sobre el servomotor hasta anular por completo el error residual.
 
-Sustituyendo la ley de control por estados ampliados $u = -K_{\text{amp}} x_{\text{amp}} = -k_\theta \theta - k_\omega \dot{\theta} + H q$, la matriz de lazo cerrado resulta:
-\begin{equation}
+En este punto cabe hacer una mención acerca de la convención de signos utilizada para la ganancia del integrador. Al utilizar algoritmos de asignación de polos en software (como \texttt{place} en MATLAB/Octave), la ley de control se calcula por defecto bajo la formulación matricial homogénea $u = -K_{\text{amp}} x_{\text{amp}}$, aplicando un signo negativo uniforme a la totalidad del vector de estados ampliados:
+\begin{equation*}
+u = -\left( K_{\text{amp}}(1) \theta + K_{\text{amp}}(2) \omega + K_{\text{amp}}(3) p + K_{\text{amp}}(2) v + K_{\text{amp}}(5) q \right)
+\end{equation*}
+Sin embargo, desde la perspectiva física del control por realimentación de salida, se requiere que una acumulación positiva del error de seguimiento ($q > 0$) incremente de manera directa la acción sobre el actuador ($u$) para vencer la resistencia mecánica y corregir el desvío. Por lo tanto, al definir la ley de control explícita como $u = -K \hat{x} + K_i q$, la ganancia del integrador resulta $K_i = -K_{\text{amp}}(5)$. Esta inversión de signo asegura que el error acumulado funcione como realimentación correctiva y no como una realimentación positiva desestabilizadora.
+
+Dado que se agregó una nueva variable al modelo, fue necesario agregar un polo adicional al controlador que defina la dinámica de la integral del error. Para el sistema aumentado, se seleccionaron los siguientes polos:
+
+\begin{equation*}
+    p_{control} = \{ -4, -8, -20, -25, -3 \} \ s^{-1}
+\end{equation*}
+
+Para los cuales se obtuvieron los siguientes valores de $K$ y $K_i$:
+
+\begin{equation*}
+    K = \begin{bmatrix} 140,1784 & 10,2885 & 77,1622 & 14,4971 \end{bmatrix}, \ K_i = 96,6542
+\end{equation*}
+
+La consigna exigía un tiempo de establecimiento menor que $2{,}5\,\mathrm{s}$ dentro de una banda del $2\,\%$. Para ajustar el controlador se ensayaron distintas ubicaciones de los polos ante escalones de posición (Tabla \ref{tab:polos_ensayos_integral}). Dada la variación entre respuestas a escalones de igual amplitud, se buscó una configuración con la que la mayoría de los escalones ensayados cumpliera ese criterio.
+
+\begin{table}[H]
+    \centering
+    \caption{Polos del controlador integral utilizados en cada ensayo}
+    \label{tab:polos_ensayos_integral}
+    \begin{tabular}{cl}
+        \toprule
+        Ensayo & Polos ($\mathrm{s}^{-1}$) \\
+        \midrule
+        01 & $-4,\ -8,\ -20,\ -25,\ -3$ \\
+        02 & $-4,\ -8,\ -20,\ -25,\ -2{,}7$ \\
+        03 y 04 & $-5,\ -8,\ -20,\ -25,\ -3$ \\
+        05 & $-3{,}3,\ -8,\ -20,\ -25,\ -3$ \\
+        06 & $-4,\ -8,\ -20,\ -25,\ -3$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+En el ensayo 04 quedaron cargadas en el Arduino las ganancias del 03. El ajuste con el polo en $-3{,}3\,\mathrm{s}^{-1}$ se probó en el ensayo 05. En el ensayo 06 se retomaron los polos de base y se incorporó una banda muerta de $\pm2\,\mathrm{mm}$ para la acumulación de la integral.
+
+\subsection{Respuesta experimental}
+
+Para los escalones de $5\,\mathrm{cm}$, la banda del $2\,\%$ corresponde a $\pm1\,\mathrm{mm}$ alrededor de la referencia. El tiempo de establecimiento se midió desde el cambio de referencia hasta el instante a partir del cual la posición medida permaneció dentro de esa banda hasta el siguiente cambio. La banda de evaluación fue la misma para todos los ensayos, incluido el 06.
+
+En los ensayos 01 a 05, varios escalones entraron en la banda antes de los $2{,}5\,\mathrm{s}$ y volvieron a salir de ella. En esas corridas, ningún escalón se estableció dentro del tiempo exigido.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{imagenes/mediciones_control_integral.eps}
+    \caption{Variables de estado medidas y estimadas}
+    \label{fig:vde_med_est}
+\end{figure}
+
+En la Figura~\ref{fig:vde_med_est} se pueden observar las mediciones de las variables de estado del sistema junto con sus correspondientes estimaciones entregadas por el observador de estados. Se graficó también la acción de control aplicada. El experimento consistió en aplicar referencias de tipo escalón a la posición del carro que alternaban entre $0$ y $5$ cm, cada una con una duración de $10$s hasta cambiar al próximo valor.
+
+Se observa que las estimaciones de las variables realizadas por el observador logran seguir con gran precisión a las reales. Se observa también que el controlador con acción integral logra ubicar al carro en las referencias comandadas con error nulo en estado estacionario.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{imagenes/posicion_carrito.eps}
+    \caption{Respuesta temporal de la posición del carro ante una referencia tipo escalón}
+    \label{fig:pos_carrito}
+\end{figure}
+
+En la Figura~\ref{fig:pos_carrito} se puede ver la respuesta temporal de la posición del carro, estimada a partir del observador, ante una referencia tipo escalón que pasa de $0$ a $5$ cm y luego vuelve a $0$. En ella se puede observar cómo la posición sigue la referencia con error nulo en estado estacionario.
+
+A su vez, se observa que la respuesta alcanza un sobrepico del $12,8 \%$, valor inferior al límite máximo de diseño impuesto de $15 \%$. Asimismo, se ve que la respuesta se sitúa en la franja $\pm 2\%$ respecto de la referencia en un tiempo de establecimiento de $t_s = 2,18$ s, el cual se encuentra por debajo del límite máximo especificado de $2,5$ s. Con esto se verifica que el controlador diseñado cumple con los requerimientos de sobrepico y tiempo de establecimiento máximos impuestos por la cátedra.
+
+El ensayo 06 presentó el mejor seguimiento de la referencia entre las configuraciones comparadas. En los primeros siete escalones completos, el tiempo mediano de primera entrada a la banda del $2\,\%$ bajó de $2{,}60$ a $1{,}20\,\mathrm{s}$ respecto del ensayo base con los mismos polos. La posición medida también pasó una mayor proporción de tiempo dentro de la banda. Como se observa en la Figura~\ref{fig:vde_med_est}, las bajadas de $5$ a $0\,\mathrm{cm}$ tendieron a presentar menor sobrepico que las subidas. Cuatro de las primeras cinco bajadas quedaron por debajo del límite del $15\,\%$. El tiempo de permanencia en la banda mejoró.
+
+\newpage
+\section{Apéndice}
+
+\subsection{Fundamentación Matemática del método de Asignación de Polos (\texttt{place})}
+\label{sec:pole_placement}
+
+Para calcular analíticamente las ganancias de realimentación ampliada $K_{\text{amp}} = [k_\theta \quad k_\omega \quad k_p \quad k_v \quad -K_i]$, se considera el sistema linealizado continuo de la planta ampliado con la dinámica del integrador del error:
+\begin{equation*}
+\begin{bmatrix} \dot{\theta} \\ \dot{\omega} \\ \dot{p} \\ \dot{v} \\ \dot{q} \end{bmatrix} = 
+\underbrace{\begin{bmatrix} 0 & 1 & 0 & 0 & 0 \\ -a_0 & -a_1 & 0 & 0 & 0 \\ 0 & 0 & 0 & 1 & 0 \\ a_2 & 0 & 0 & -a_3 & 0 \\ 0 & 0 & -1 & 0 & 0\end{bmatrix}}_{A_{\text{amp}}} 
+\begin{bmatrix} \theta \\ \omega \\ p \\ v \\ q \end{bmatrix} + 
+\underbrace{\begin{bmatrix} 0 \\ b \\ 0 \\ 0 \\ 0\end{bmatrix}}_{B_{\text{amp}}} u + 
+\begin{bmatrix} 0 \\ 0 \\ 0 \\ 0 \\ 1 \end{bmatrix} r
+\end{equation*}
+donde $a_0 = 967,5$, $a_1 = 50,12$, $a_2 = 772,7864$, $a_3 = 3,2683$ y $b = 36,82 \frac{\pi}{180} \approx 0,6426$.
+
+Sustituyendo la ley de control por estados ampliados $u = -K_{\text{amp}} x_{\text{amp}} = -k_\theta \theta - k_\omega \omega - k_p p - k_v v + K_i q$, la matriz de lazo cerrado resulta:
+\begin{equation*}
 A_{\text{cl}} = A_{\text{amp}} - B_{\text{amp}} K_{\text{amp}} = 
 \begin{bmatrix} 
-0 & 1 & 0 \\ 
--(a_0 + b k_\theta) & -(a_1 + b k_\omega) & b H \\ 
--1 & 0 & 0 
+0 & 1 & 0 & 0 & 0\\ 
+-(a_0 + b k_\theta) & - (a_1 + b k_\omega) & -b k_p & -b k_v & b K_i \\ 
+0 & 0 & 0 & 1 & 0\\
+a_2 & 0 & 0 & -a_3 & 0\\
+0 & 0 & -1 & 0 & 0
 \end{bmatrix}
-\end{equation}
+\end{equation*}
 
-El polinomio característico simbolicocerrado del sistema se obtiene calculando el determinante de $(sI - A_{\text{cl}})$:
-\begin{equation}
-P_{\text{cl}}(s) = \det(sI - A_{\text{cl}}) = s^3 + (a_1 + b k_\omega) s^2 + (a_0 + b k_\theta) s + b H
-\end{equation}
+El polinomio característico simbólico cerrado del sistema se obtiene calculando el determinante de $(sI - A_{\text{cl}})$:
+\begin{equation*}
+P_{\text{cl}}(s) = \det(sI - A_{\text{cl}}) = s^5 + (c_1 + a_3)\,s^4 + (c_0 + a_3 c_1)\,s^3 + (a_3 c_0 + a_2 b k_v)\,s^2 + (a_2 b k_p)\,s + a_2 b K_i
+\end{equation*}
 
-Por otro lado, a partir de los polos deseados para el sistema $p_1, p_2$ (asociados a la barra) y $p_{\text{int}}$ (asociado al integrador), se define el polinomio característico objetivo:
-\begin{equation}
-P_{\text{des}}(s) = (s - p_1)(s - p_2)(s - p_{\text{int}}) = s^3 + \alpha_2 s^2 + \alpha_1 s + \alpha_0
-\end{equation}
+Con $c_1 = \alpha_4 - a_3$ y $c_0 = \alpha_3 - a_3 c_1$.
 
-Igualando coeficiente a coeficiente ambos polinomios característicos, el algoritmo despeja un sistema de tres ecuaciones lineales con tres incógnitas:
-\begin{align}
-s^2: & \quad a_1 + b k_\omega = \alpha_2 \implies k_\omega = \frac{\alpha_2 - a_1}{b} \\[4pt]
-s^1: & \quad a_0 + b k_\theta = \alpha_1 \implies k_\theta = \frac{\alpha_1 - a_0}{b} \\[4pt]
-s^0: & \quad b H = \alpha_0 \implies H = \frac{\alpha_0}{b}
-\end{align}
+Por otro lado, a partir de los polos deseados para el sistema $p_1, p_2$ (asociados a la barra), $p_3, p_4$ (asociados al carro) y el polo del integrador $p_{\text{int}}$, se define el polinomio característico objetivo:
+\begin{equation*}
+P_{\text{deseado}}(s) = (s - p_1)(s - p_2)(s - p_3)(s - p_4)(s - p_{\text{int}}) = s^5 + \alpha_4 s^4 + \alpha_3 s^3 + \alpha_2 s^2 + \alpha_1 s + \alpha_0
+\end{equation*}
+
+Igualando coeficiente a coeficiente ambos polinomios característicos, el algoritmo despeja un sistema de cinco ecuaciones lineales con cinco incógnitas:
+\begin{align*}
+s^4: & \quad k_\omega = \frac{\alpha_4 - a_3 - a_1}{b} \\[4pt]
+s^3: & \quad k_\theta = \frac{\alpha_3 - a_3(\alpha_4 - a_3) - a_0}{b} \\[4pt]
+s^2: & \quad k_v = \frac{\alpha_2 - a_3\,(a_0 + b k_\theta)}{a_2\, b} \\[4pt]
+s^1: & \quad k_p = \frac{\alpha_1}{a_2\, b} \\[4pt]
+s^0: & \quad K_i = \frac{\alpha_0}{a_2\, b}
+\end{align*}
 
 Alternativamente, para sistemas de mayor orden o no normalizados en forma canónica, el comando \texttt{place} de MATLAB/Octave resuelve esta asignación mediante la fórmula de Ackermann:
-\begin{equation}
-K_{\text{amp}} = \begin{bmatrix} 0 & 0 & 1 \end{bmatrix} \mathcal{C}_{\text{amp}}^{-1} P_{\text{des}}(A_{\text{amp}})
-\end{equation}
-donde $\mathcal{C}_{\text{amp}} = \begin{bmatrix} B_{\text{amp}} & A_{\text{amp}}B_{\text{amp}} & A_{\text{amp}}^2 B_{\text{amp}} \end{bmatrix}$ representa la matriz de controlabilidad del sistema ampliado y $P_{\text{des}}(A_{\text{amp}})$ es la evaluación del polinomio objetivo en la matriz $A_{\text{amp}}$.
+\begin{equation*}
+K_{\text{amp}} = \begin{bmatrix} 0 & 0 & 0 & 0 & 1 \end{bmatrix} \mathcal{C}_{\text{amp}}^{-1} P_{\text{des}}(A_{\text{amp}})
+\end{equation*}
+donde $\mathcal{C}_{\text{amp}} = \begin{bmatrix} B_{\text{amp}} & A_{\text{amp}}B_{\text{amp}} & ... & A_{\text{amp}}^4 B_{\text{amp}} \end{bmatrix}$ representa la matriz de controlabilidad del sistema ampliado y $P_{\text{des}}(A_{\text{amp}})$ es la evaluación del polinomio objetivo en la matriz $A_{\text{amp}}$.
 
-\subsection{Convención de Signos en la Ganancia del Integrador ($H$)}
-Al utilizar algoritmos de asignación de polos en software (como \texttt{place} en MATLAB/Octave), la ley de control se calcula por defecto bajo la formulación matricial homogénea $u = -K_{\text{amp}} x_{\text{amp}}$, aplicando un signo negativo uniforme a la totalidad del vector de estados ampliados:
-\begin{equation}
-u = -\left( K_{\text{amp}}(1)\theta + K_{\text{amp}}(2)\omega + K_{\text{amp}}(3)q \right)
-\end{equation}
-Sin embargo, desde la perspectiva física del control por realimentación de salida, se requiere que una acumulación positiva del error de seguimiento ($q > 0$) incremente de manera directa la acción sobre el actuador ($u$) para vencer la resistencia mecánica y corregir el desvío. Por lo tanto, al definir la ley de control explícita como $u = -K \hat{x} + H q$, la ganancia del integrador resulta $H = -K_{\text{amp}}(3)$. Esta inversión de signo asegura que la acción de la alcancía del error funcione como realimentación correctiva y no como una realimentación positiva desestabilizadora.
+\subsection{Limitaciones del Seguimiento por Prealimentación ($F$)}
+\label{sec:lim_control_ref}
+Para lograr el seguimiento de una referencia angular $r$, se añade una ganancia de escala de entrada $F$, resultando en la ley $u = -K \hat{x} + F r$. En régimen permanente ($\dot{x} = 0$), el valor nominal de $F$ para obtener ganancia unitaria se calcula mediante:
+\begin{equation*}
+F = \left( -C (A - B K)^{-1} B \right)^{-1}
+\end{equation*}
+Esta estrategia opera en lazo abierto respecto al error persistente de la planta real. Como las variables de estado instantáneas ($\theta$ y $\omega$) no poseen memoria del tiempo transcurrido, si el servomotor se detiene antes de alcanzar la posición deseada debido a fricción estática (\textit{stiction}) o desajustes de modelo, la velocidad angular se anula ($\omega = 0$). Al ser la velocidad nula y el ángulo constante, la orden $u$ se estanca en un valor fijo e insuficiente para vencer el rozamiento, generando un error permanente en estado estacionario.
 
 \end{document}

@@ -2,7 +2,7 @@
 % Ejecutar, elegir el archivo, la variable de tiempo y los grupos de senales.
 % MAT: vectores guardados directamente o dentro de la estructura out.
 % CSV/TXT: una columna de tiempo y una columna por cada senal.
-clear; clc; close all;
+clear; clc;
 
 %% 1. Elegir y leer el archivo
 [archivo, carpeta] = uigetfile( ...
@@ -12,7 +12,20 @@ if isequal(archivo, 0)
     return;
 end
 ruta = fullfile(carpeta, archivo);
-[~, ~, extension] = fileparts(archivo);
+[~, nombre_archivo, extension] = fileparts(archivo);
+
+titulo = strrep(nombre_archivo, '_', ' ');
+etiqueta_tiempo = '';
+etiquetas = struct();
+orden_sugerido = {};
+if strcmpi(extension, '.mat') && strcmpi(nombre_archivo, 'mediciones_dinamica_carrito_1_corregida')
+    titulo = 'Dinámica del carrito | Ensayo 1 corregido';
+    etiqueta_tiempo = 'Tiempo [s]';
+    etiquetas.d1 = 'Ángulo corregido [°]';
+    etiquetas.d2 = 'Distancia medida [cm]';
+    etiquetas.d3 = 'Pulso de mando del servo [µs]';
+    orden_sugerido = {'d1', 'd2', 'd3'};
+end
 
 if strcmpi(extension, '.mat')
     datos = load(ruta);
@@ -64,9 +77,28 @@ for k = 1:numel(disponibles)
 end
 assert(~isempty(senales), 'No hay senales con la misma longitud que el tiempo.');
 
+etiquetas_senales = senales;
+for s = 1:numel(senales)
+    if isfield(etiquetas, senales{s})
+        etiquetas_senales{s} = etiquetas.(senales{s});
+    end
+end
+opciones_senales = senales;
+for s = find(~strcmp(senales, etiquetas_senales))
+    opciones_senales{s} = sprintf('%s — %s', senales{s}, etiquetas_senales{s});
+end
+if isempty(etiqueta_tiempo) || ~strcmp(nombre_tiempo, 'tout')
+    etiqueta_tiempo = ['Tiempo (' nombre_tiempo ')'];
+end
+
 %% 4. Configurar cantidad de subplots y senales por cada uno
+orden_sugerido = orden_sugerido(ismember(orden_sugerido, senales));
+filas_sugeridas = numel(orden_sugerido);
+if filas_sugeridas == 0
+    filas_sugeridas = min(2, numel(senales));
+end
 respuesta = inputdlg({'Cantidad de graficos apilados (filas):'}, ...
-    'Configuracion de Layout', [1 40], {'2'});
+    'Configuracion de Layout', [1 40], {num2str(filas_sugeridas)});
 if isempty(respuesta)
     return;
 end
@@ -76,48 +108,68 @@ assert(~isnan(num_graficos) && num_graficos >= 1 && num_graficos <= 10, ...
 
 grupos_senales = cell(num_graficos, 1);
 for g = 1:num_graficos
+    seleccion_inicial = min(g, numel(senales));
+    if g <= numel(orden_sugerido)
+        seleccion_inicial = find(strcmp(senales, orden_sugerido{g}), 1);
+    end
     prompt = sprintf('Grafico %d de %d: Elegir senales (Ctrl/Shift para varias):', g, num_graficos);
     [sel_g, aceptado] = listdlg( ...
         'PromptString', prompt, ...
-        'ListString', senales, 'SelectionMode', 'multiple', ...
-        'InitialValue', min(g, numel(senales)), 'ListSize', [400 240]);
+        'ListString', opciones_senales, 'SelectionMode', 'multiple', ...
+        'InitialValue', seleccion_inicial, 'ListSize', [400 240]);
     if ~aceptado || isempty(sel_g)
         return;
     end
-    grupos_senales{g} = senales(sel_g);
+    grupos_senales{g} = sel_g(:).';
 end
 
+% Editar una sola vez la etiqueta de cada señal seleccionada.
+elegidas = unique([grupos_senales{:}], 'stable');
+preguntas = {'Título de la figura', 'Etiqueta del eje X'};
+valores = {titulo, etiqueta_tiempo};
+for s = elegidas
+    preguntas{end+1} = ['Etiqueta para ' senales{s}];
+    valores{end+1} = etiquetas_senales{s};
+end
+respuesta = inputdlg(preguntas, 'Título y etiquetas', [1 60], valores);
+if isempty(respuesta)
+    return;
+end
+etiquetas_senales(elegidas) = respuesta(3:end).';
+
 %% 5. Graficar cada grupo en su propio subplot con eje X sincronizado
-figure('Name', archivo, 'Color', 'white');
+figura = figure('Name', archivo, 'Color', 'white');
+distribucion = tiledlayout(figura, num_graficos, 1, ...
+    'TileSpacing', 'compact', 'Padding', 'compact');
 ejes = gobjects(num_graficos, 1);
 
 for g = 1:num_graficos
-    ejes(g) = subplot(num_graficos, 1, g);
-    hold on; % Permite superponer multiples senales en el mismo subplot
-    
+    eje = nexttile(distribucion);
+    ejes(g) = eje;
+    hold(eje, 'on');
     lista_actual = grupos_senales{g};
-    for s = 1:numel(lista_actual)
-        nombre = lista_actual{s};
-        medicion = double(datos.(nombre));
-        plot(tiempo, medicion(:), 'MarkerSize', 5, 'DisplayName', nombre);
+    for s = lista_actual
+        medicion = double(datos.(senales{s}));
+        plot(eje, tiempo, medicion(:), 'LineWidth', 1.3, ...
+            'DisplayName', etiquetas_senales{s});
     end
-    
-    hold off;
-    grid on;
-    % Mostrar leyenda automaticamente para distinguir las curvas del subplot
-    legend('show', 'Interpreter', 'none', 'Location', 'best');
-    
-    % Si hay una sola senal, usarla de etiqueta Y; si hay varias, dejar generico
+    hold(eje, 'off');
+    grid(eje, 'on');
+    eje.Box = 'off';
+    if g < num_graficos
+        eje.XTickLabel = [];
+    end
+
     if numel(lista_actual) == 1
-        ylabel(lista_actual{1}, 'Interpreter', 'none');
+        ylabel(eje, etiquetas_senales{lista_actual}, 'Interpreter', 'none');
     else
-        ylabel(sprintf('Grupo %d', g));
+        legend(eje, 'show', 'Interpreter', 'none', 'Location', 'best');
     end
 end
 
-xlabel(['Tiempo (' nombre_tiempo ')'], 'Interpreter', 'none');
-linkaxes(ejes, 'x'); % Mantiene el zoom sincronizado en todos los graficos
-sgtitle(archivo, 'Interpreter', 'none');
+xlabel(distribucion, respuesta{2}, 'Interpreter', 'none');
+linkaxes(ejes, 'x');
+title(distribucion, respuesta{1}, 'Interpreter', 'none');
 
 fprintf('Archivo: %s | Muestras: %d | Tiempo: %.3f a %.3f s\n', ...
     archivo, numel(tiempo), tiempo(1), tiempo(end));

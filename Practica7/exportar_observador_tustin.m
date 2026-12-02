@@ -18,8 +18,8 @@ C = [1 0];
 % Parametros de polos continuos del exportador original (sin su override z).
 omega_n_obs = 2*max(abs(real(eig(Ac))));
 zeta_obs = 0.58;
-p_cont = omega_n_obs*[-zeta_obs+(1.25)*1j*sqrt(1-zeta_obs^2); ...
-                       -zeta_obs-(1.25)*1j*sqrt(1-zeta_obs^2)];
+p_cont = omega_n_obs*[-zeta_obs+(1)*1j*sqrt(1-zeta_obs^2); ...
+                       -zeta_obs-(1)*1j*sqrt(1-zeta_obs^2)];
 assert(rank(obsv(Ac,C))==2, 'Planta no observable.');
 Lc = real(acker(Ac', C', p_cont)');
 F = Ac-Lc*C;

@@ -23,9 +23,9 @@ A = [ 0           1       0       0;
 
 B = [0; b0; 0; 0];
 
-% Salida que debe seguir la referencia: posicion del carrito
-C_p = [0 0 1 0];
-D = 0;
+% Salidas: y = [theta; posicion].
+C = [1 0 0 0;
+     0 0 1 0];
 
 %% Realimentacion de estados
 % Mismos polos que en el regulador sin referencia
@@ -34,18 +34,24 @@ polos_controlador = [-4 -8 -20 -25];
 K = place(A, B, polos_controlador);
 
 %% Ganancia de seguimiento de referencia
-% Ley de control:
-% u = -K*xhat + Fr*p_ref
-%
-% p_ref se expresa en cm respecto al cero de posicion.
-% Fr da ganancia estatica unitaria en el modelo nominal.
-
+% Para r = [theta_ref; p_ref], en equilibrio se cumple y = G0*F*r.
+% G0 tiene rango uno: el carrito quieto requiere que theta sea cero.
 Acl = A - B*K;
-Fr = -1 / (C_p * (Acl \ B));
+G0 = -C * (Acl \ B);
+F = pinv(G0);
+
+% En Arduino se usa theta_ref = 0 y p_ref en cm.
+Fr = F(2);
 
 %% Comprobar resultados
 disp('Ganancias K:');
 disp(K);
+
+disp('Prealimentacion F para [theta_ref; p_ref]:');
+disp(F);
+
+disp('Relacion entre referencias y salidas en equilibrio (G0*F):');
+disp(G0*F);
 
 disp('Ganancia de referencia Fr [us/cm]:');
 disp(Fr);
